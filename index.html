@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duo ou Fiasco</title>
+<meta name="description" content="Le grand jeu des couples qui croient se connaître. Un téléphone par couple.">
+<meta property="og:title" content="Duo ou Fiasco">
+<meta property="og:description" content="Le grand jeu des couples qui croient se connaître. Un téléphone par couple.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Shrikhand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+<header class="top" id="top" hidden>
+  <span class="logo mini">Duo ou Fiasco</span>
+  <button class="pill" id="soundBtn" type="button" aria-pressed="true">Son activé</button>
+</header>
+<p class="banner" id="conn" role="status" hidden>Connexion perdue, on se reconnecte…</p>
+<p class="banner" id="notice" role="status" hidden></p>
+
+<section id="join">
+  <h1 class="logo big"><span class="l1">Duo</span><span class="l2">ou</span><span class="l3">Fiasco</span></h1>
+  <p class="tag">Le grand jeu des couples qui croient se connaître</p>
+  <div class="frame"><div class="card">
+    <form id="joinForm" novalidate>
+      <fieldset>
+        <legend id="deskLegend">Choisissez votre pupitre</legend>
+        <div class="desks" id="desks">
+          <button type="button" class="desk" data-t="0" style="--c:var(--t0)" aria-pressed="true">Rouges</button>
+          <button type="button" class="desk" data-t="1" style="--c:var(--t1)" aria-pressed="false">Jaunes</button>
+          <button type="button" class="desk" data-t="2" style="--c:var(--t2)" aria-pressed="false">Bleus</button>
+          <button type="button" class="desk" data-t="3" style="--c:var(--t3)" aria-pressed="false">Verts</button>
+        </div>
+        <p class="help" id="deskHelp" hidden></p>
+      </fieldset>
+      <div>
+        <label class="lbl" for="nameA">Vos deux prénoms, dans l’ordre d’écriture</label>
+        <div class="names">
+          <input class="inp" id="nameA" type="text" maxlength="16" autocomplete="off" placeholder="Écrit en 1er" aria-label="Prénom de la personne qui écrit en premier">
+          <span>&amp;</span>
+          <input class="inp" id="nameB" type="text" maxlength="16" autocomplete="off" placeholder="Écrit en 2e" aria-label="Prénom de la personne qui écrit en second">
+        </div>
+        <p class="help">Même ordre pour tous les couples : par exemple les filles d’abord. Elles écrivent à la question 1, les garçons à la question 2, et ainsi de suite.</p>
+      </div>
+      <p class="err" id="joinErr" role="alert" hidden></p>
+      <button class="btn" type="submit" id="joinBtn">Créer la partie</button>
+    </form>
+  </div></div>
+  <div class="tools" id="joinTools" hidden>
+    <button type="button" class="link" id="watchBtn">Regarder sans jouer</button>
+    <button type="button" class="link" id="quitBtn">Quitter cette partie</button>
+  </div>
+  <ol class="rules">
+    <li>Une question tombe : dans chaque couple, la même moitié répond en secret sur le téléphone.</li>
+    <li>Couple après couple, l’autre moitié répond à voix haute, puis la réponse écrite s’affiche sur tous les écrans.</li>
+    <li>Le couple qui vient de passer valide ou non : sa colonne monte chez tout le monde. À la question suivante, on inverse les rôles.</li>
+  </ol>
+  <p class="note">Un téléphone par couple. D’abord des QCM à 1 point, puis une finale de questions ouvertes à 3 points.</p>
+</section>
+
+<section id="game" hidden></section>
+<footer class="strip" id="strip" hidden></footer>
+
+</div>
+<div class="stamp" id="stamp" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js"></script>
+<script src="app-1.js"></script>
+<script src="app-2.js"></script>
+<script src="app-3.js"></script>
+<script src="app-4.js"></script>
+</body>
+</html>
