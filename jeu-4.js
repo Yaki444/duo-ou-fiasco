@@ -1,349 +1,40 @@
-function vNumbers() {
- const S = stats(), P = S.P, n = game.teams.length, sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
- const good = sum(P, p => p.good), asked = sum(P, p => p.asked);
- const girls = sum(P.filter(p => p.i === 0), p => p.good), boys = sum(P.filter(p => p.i === 1), p => p.good), mx = Math.max(1, girls, boys);
- const duel = [ [ 'Les filles', girls, 'var(--aqua)' ], [ 'Les garçons', boys, 'var(--sun)' ] ].map((d, k) => `<li style="--c:${d[2]};--w:${Math.round(100 * d[1] / mx)}%;--d:${(.5 + k * .4).toFixed(1)}s"><b>${d[0]}</b><span class="meter"><i></i></span><span class="end">${d[1]}</span></li>`).join('');
- const duelLine = girls === boys ? 'Égalité parfaite. Personne ne pourra frimer sur le trajet du retour.' : `${girls > boys ? 'Les filles' : 'Les garçons'} connaissent mieux leur moitié. ${girls > boys ? 'Messieurs' : 'Mesdames'}, il va falloir réviser.`;
- const nQ = QUESTIONS.filter(q => q.t !== 'open').length, nO = QUESTIONS.length - nQ;
- const couples = game.teams.map(t => `<li style="--c:${TEAMS[t].c}">${face(t, 'sm')}<b>${L(t)}</b>\n      <span class="who">QCM ${S.C[t].qcm}/${nQ} · ouvertes ${S.C[t].open}/${nO} · série de ${S.C[t].best}</span></li>`).join('');
- const lines = [];
- if (S.Q.length) {
-  const hard = S.Q.slice().sort((a, b) => a.okN - b.okN || b.k - a.k)[0], easy = S.Q.slice().sort((a, b) => b.okN - a.okN || a.k - b.k)[0];
-  if (hard.okN < easy.okN) {
-   lines.push([ 'La question piège', hard.okN === 0 ? `Personne n’a eu bon à la question sur ${QUESTIONS[hard.k].k}.` : `La question sur ${QUESTIONS[hard.k].k} : ${hard.okN} couple sur ${n} seulement.` ]);
-   lines.push([ 'La question cadeau', easy.okN === n ? `Tout le monde a eu bon à la question sur ${QUESTIONS[easy.k].k}.` : `La question sur ${QUESTIONS[easy.k].k} : ${easy.okN} couples sur ${n}.` ]);
-  }
- }
- const pk = (k, t) => game.picks[k] ? game.picks[k][t] : null;
- const una = QUESTIONS.map((q, k) => k).find(k => QUESTIONS[k].t === 'qcm' && n > 1 && [ 0, 1, 2, 3 ].includes(pk(k, game.teams[0])) && game.teams.every(t => pk(k, t) === pk(k, game.teams[0])) && !/\{/.test(QUESTIONS[k].o[pk(k, game.teams[0])]));
- if (una !== undefined) lines.push([ 'Unanimité', `Les ${n} couples ont écrit la même chose à la question sur ${QUESTIONS[una].k} : « ${QUESTIONS[una].o[pk(una, game.teams[0])]} ».` ]);
- const mins = Math.round(sum(P, p => p.secs) / 60);
- if (mins >= 1) lines.push([ 'Temps de réflexion', `${mins} minute${mins > 1 ? 's' : ''} passée${mins > 1 ? 's' : ''} à écrire en secret, tous couples confondus.` ]);
- return `<div class="chips"><span class="chip">La soirée en chiffres</span></div>\n    <div class="card center"><p class="love" data-to="${good}" data-sfx="">${good}</p>\n      <p class="sub">${good > 1 ? 'bonnes réponses' : 'bonne réponse'} sur ${asked}</p></div>\n    <div class="card"><p class="sub">Filles contre garçons</p><ol class="rank pl duel">${duel}</ol><p class="note">${duelLine}</p></div>\n    <div class="card"><p class="sub">Couple par couple</p><ol class="rank">${couples}</ol></div>` + (lines.length ? `<div class="card"><ul class="lines quick">` + lines.map(x => `<li><b>${x[0]}</b>${esc(x[1])}</li>`).join('') + `</ul></div>` : '') + endNav('Voir le podium');
-}
-
-function vEnd() {
- const n = game.teams.length;
- if (game.show < n) {
-  const t = verdictOrder()[game.show], v = analyse(t);
-  return `<div class="chips"><span class="chip">Verdict ${game.show + 1}/${n}</span></div>\n    <div class="card center vc">\n      ${face(t, 'big')}\n      <p class="turn" style="--c:${TEAMS[t].c}">${L(t)}</p>\n      <p class="role">Taux d’amour</p>\n      <p class="love" data-to="${v.love}">${v.love} %</p>\n      <h2 class="show">${esc(v.title)}</h2>\n      <ul class="lines">${v.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>\n    </div>` + endNav(game.show === n - 1 ? 'Voir le palmarès' : 'Couple suivant');
- }
- if (game.show === n) return vAwards();
- if (game.show === n + 1) return vNumbers();
- const ranked = game.teams.slice().sort((a, b) => game.scores[b] - game.scores[a]);
- const top = game.scores[ranked[0]], low = game.scores[ranked[ranked.length - 1]];
- const winners = ranked.filter(t => game.scores[t] === top), solo = winners.length === 1, w = winners[0];
- return `<canvas id="confetti" aria-hidden="true"></canvas>\n    <h2 class="show on-pink">${solo ? L(w) + ' !' : 'Égalité au sommet !'}</h2>\n    <p class="tag">${solo ? pair(w) + ', duo en or de la soirée.' : winners.map(L).join(' et ') + ' finissent à ' + plural(top) + '.'}</p>` + boardHTML(false) + `<ol class="rank">` + ranked.map(t => `<li style="--c:${TEAMS[t].c}">${face(t, 'sm')}<b>${L(t)}</b>\n      ${game.scores[t] === top ? '<span class="badge">Duo en or</span>' : game.scores[t] === low ? '<span class="badge low">Fiasco</span>' : ''}\n      <span class="end">${plural(game.scores[t])} · ${analyse(t).love} %</span></li>`).join('') + `</ol>` + (boss() ? `<button type="button" class="btn" data-act="again">Nouvelle partie</button>` : '') + (boss() ? `<div class="tools"><button type="button" class="link" data-act="back">Revenir en arrière</button></div>` : '');
-}
-
-function countUp(el) {
- const to = +el.dataset.to, t0 = performance.now(), dur = el.dataset.sfx === undefined ? 1600 : 1200;
- (function tick(now) {
-  if (!el.isConnected) return;
-  const k = Math.min(1, (now - t0) / dur);
-  el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))) + (el.dataset.sfx === undefined ? ' %' : el.dataset.sfx);
-  if (k < 1) requestAnimationFrame(tick);
- })(t0);
-}
-
-const screen = () => !me.room ? 'home' : me.team === null && !me.watch ? 'join' : !game.started ? 'lobby' : 'game';
-
-function viewId() {
- const s = screen();
- if (s === 'home' || s === 'join') return s;
- if (s === 'lobby') return 'lobby|' + ALL.map(t => here(t) ? teamsDoc[t].id + teamsDoc[t].team : '').join('|') + '|' + [ game.host, me.team, ui.copied, ui.confirm, ui.cfg, JSON.stringify(me.cfg) ].join('|');
- const b = [ game.gid, game.q, game.turn, game.stage, game.show, me.team, boss(), ui.fix, ui.confirm ].join('|');
- if (game.stage === 'board' || game.stage === 'end') return 'b|' + b + '|' + game.scores.join(',');
- if (writing()) return 'w|' + b + '|' + (me.lock === lockKey()) + '|' + curQ().pick;
- return 'o|' + b + '|' + (Date.now() < ui.rollUntil) + '|' + game.rev;
-}
-
-function fit() {
- const el = $('#game');
- el.style.zoom = '';
- const on = screen() === 'game' && game.stage !== 'end' && game.stage !== 'board' && !(writing() && QUESTIONS[game.q].t === 'open');
- if (!on) return;
- const over = document.documentElement.scrollHeight - window.innerHeight;
- if (over > 0 && el.offsetHeight > 0) el.style.zoom = Math.max(.7, (el.offsetHeight - over - 2) / el.offsetHeight).toFixed(3);
-}
-
-let lastView = '', lastScroll = '';
-
-function render() {
- const s = screen(), inGame = s === 'lobby' || s === 'game';
- $('#join').hidden = inGame;
- $('#game').hidden = !inGame;
- $('#top').hidden = !inGame;
- $('#conn').hidden = !me.room || online() || !(ui.once || ui.slow);
- $('#conn').textContent = ui.once ? 'Connexion perdue, on se reconnecte…' : 'Connexion au plateau impossible pour l’instant. Vérifiez le réseau.';
- $('#notice').hidden = !notice;
- $('#notice').textContent = notice;
- const sb = $('#soundBtn');
- sb.setAttribute('aria-pressed', me.sound);
- sb.textContent = me.sound ? 'Son activé' : 'Son coupé';
- if (!inGame) {
-  lastView = s;
-  syncForm();
-  return;
- }
- const v = viewId();
- if (v !== lastView) {
-  lastView = v;
-  const end = s === 'game' && game.stage === 'end';
-  $('#game').innerHTML = s === 'lobby' ? vLobby() : end ? vEnd() : game.stage === 'board' ? vBoard() : writing() ? vWrite() : vTurn();
-  const sc = s + '|' + [ game.gid, game.q, game.turn, game.stage, s === 'game' && !writing(), me.lock ].join('|');
-  if (sc !== lastScroll) {
-   lastScroll = sc;
-   window.scrollTo(0, 0);
-  }
-  const ck = game.gid + ':' + game.stage;
-  if (end && game.show >= game.teams.length + 2 && ui.confettiFor !== ck) {
-   ui.confettiFor = ck;
-   confetti();
-  }
-  const lv = $('.love');
-  if (lv && !calm()) countUp(lv);
-  fit();
- } else {
-  const l = $('#locks');
-  if (l) l.innerHTML = locksHTML();
- }
-}
-
-function advance() {
- if (game.turn + 1 >= game.teams.length) commit({
-  stage: 'board',
-  turn: 0,
-  answer: null
- }); else commit({
-  turn: game.turn + 1,
-  stage: 'oral',
-  answer: null
- });
-}
-
-const act = {
- pick(b) {
-  if (playing()) curQ().pick = +b.dataset.i;
- },
- lock() {
-  if (!playing() || !writing()) return;
-  const q = QUESTIONS[game.q], c = curQ();
-  const text = q.t === 'qcm' ? c.pick === null ? '' : fill(q.o[c.pick], me.team) : c.draft.trim();
-  if (!text) return;
-  me.answers = {
-   [lockKey()]: text
-  };
-  me.picks = {
-   [lockKey()]: q.t === 'qcm' ? c.pick : null
-  };
-  me.times = {
-   [lockKey()]: Math.min(600, Math.max(1, Math.round((Date.now() - (c.at || Date.now())) / 1e3)))
-  };
-  me.lock = lockKey();
-  publishTeam();
-  sfx('lock');
- },
- edit() {
-  if (playing() && writing() && me.lock === lockKey()) {
-   me.lock = null;
-   publishTeam();
-  }
- },
- force() {
-  if (!boss() || !writing()) return;
-  if (!ui.confirm) {
-   ui.confirm = true;
-   return;
-  }
-  commit({
-   force: lockKey()
-  });
- },
- reveal() {
-  if (!boss() || game.stage !== 'oral' || !allLocked()) return;
-  const t = curTeam(), d = teamsDoc[t], has = !!d && d.lock === lockKey();
-  const text = has ? d.ans || '' : '';
-  const answers = game.answers.slice(), picks = game.picks.slice(), times = game.times.slice();
-  answers[game.q] = (answers[game.q] || [ null, null, null ]).slice();
-  answers[game.q][t] = text;
-  picks[game.q] = (picks[game.q] || [ null, null, null ]).slice();
-  picks[game.q][t] = has ? d.pick : null;
-  times[game.q] = (times[game.q] || [ null, null, null ]).slice();
-  times[game.q][t] = has ? d.secs : null;
-  commit({
-   stage: 'revealed',
-   answer: text,
-   answers: answers,
-   picks: picks,
-   times: times
-  });
- },
- verdict(b) {
-  const t = curTeam();
-  if (!boss() || game.stage !== 'revealed') return;
-  const ok = b.dataset.ok === '1', results = game.results.slice(), scores = game.scores.slice();
-  results[game.q] = (results[game.q] || [ null, null, null, null ]).slice();
-  results[game.q][t] = ok;
-  if (ok) scores[t] += pts(QUESTIONS[game.q]);
-  commit({
-   stage: 'judged',
-   results: results,
-   scores: scores
-  });
- },
- undo() {
-  const t = curTeam();
-  if (!boss() || game.stage !== 'judged') return;
-  const results = game.results.slice(), scores = game.scores.slice();
-  const row = (results[game.q] || [ null, null, null, null ]).slice();
-  if (row[t] === true) scores[t] = Math.max(0, scores[t] - pts(QUESTIONS[game.q]));
-  row[t] = null;
-  results[game.q] = row;
-  commit({
-   stage: 'revealed',
-   results: results,
-   scores: scores
-  });
- },
- nextTeam() {
-  if (boss() && game.stage === 'judged') advance();
- },
- next() {
-  if (!boss() || game.stage !== 'board') return;
-  if (game.q >= QUESTIONS.length - 1) commit({
-   stage: 'end',
-   show: 0
-  }); else commit({
-   q: game.q + 1,
-   turn: 0,
-   stage: 'oral',
-   answer: null,
-   force: null
-  });
- },
- more() {
-  if (boss() && game.stage === 'end' && game.show < game.teams.length + 2) commit({
-   show: game.show + 1
-  });
- },
- back() {
-  if (boss() && game.stage === 'end' && game.show > 0) commit({
-   show: game.show - 1
-  });
- },
- fix() {
-  if (boss()) ui.fix = !ui.fix;
- },
- adj(b) {
-  if (!boss() || game.stage !== 'board') return;
-  const scores = game.scores.slice(), t = +b.dataset.t;
-  scores[t] = Math.max(0, Math.min(maxPts(), scores[t] + +b.dataset.d));
-  commit({
-   scores: scores
-  });
- },
- start() {
-  const teams = present(), c = cfg();
-  if (!boss() || game.started || teams.length < 2 || !c.th.length) return;
-  const qs = draw(c);
-  if (!qs.length) return;
-  ui.cfg = false;
-  commit({
-   started: true,
-   gid: game.gid + 1,
-   teams: teams,
-   qs: qs,
-   q: 0,
-   turn: 0,
-   stage: 'oral',
-   answer: null,
-   results: [],
-   scores: [ 0, 0, 0, 0 ],
-   force: null,
-   answers: [],
-   picks: [],
-   times: [],
-   show: 0
-  });
- },
- cfg() {
-  if (boss() && !game.started) ui.cfg = !ui.cfg;
- },
- cfgN(b) {
-  if (boss()) me.cfg = Object.assign(cfg(), {
-   n: +b.dataset.n
-  });
- },
- cfgLv(b) {
-  if (boss()) me.cfg = Object.assign(cfg(), {
-   lv: +b.dataset.lv
-  });
- },
- cfgTh(b) {
-  if (!boss()) return;
-  const c = cfg(), th = b.dataset.th;
-  c.th = c.th.includes(th) ? c.th.filter(x => x !== th) : c.th.concat(th);
-  me.cfg = c;
- },
- cfgAll() {
-  if (!boss()) return;
-  const c = cfg();
-  c.th = c.th.length === THEMES.length ? [] : THEMES.map(x => x[0]);
-  me.cfg = c;
- },
- again() {
-  if (boss() && game.stage === 'end') commit({
-   started: false
-  });
- },
- leave() {
-  if (me.team !== null) {
-   const t = me.team;
-   me.v++;
-   teamsDoc[t] = Object.assign(myDoc(), {
-    gone: true
-   });
-   pub('t/' + t, teamsDoc[t]);
-   me.team = null;
-   me.lock = null;
-  }
-  me.watch = false;
-  ui.sel = null;
-  ui.picked = false;
- },
- copy() {
-  const el = $('#shareLink');
-  const done = () => {
-   ui.copied = true;
-   render();
-   setTimeout(() => {
-    ui.copied = false;
-    render();
-   }, 2e3);
-  };
-  try {
-   navigator.clipboard.writeText(el.value).then(done, () => {
-    el.focus();
-    el.select();
-   });
-  } catch (e) {
-   el.focus();
-   el.select();
-  }
- },
- quit() {
-  if (!ui.confirm) {
-   ui.confirm = true;
-   return;
-  }
-  if (me.team !== null) act.leave();
-  me.room = null;
-  me.watch = false;
-  save();
-  try {
-   history.replaceState(null, '', location.pathname + location.search);
-  } catch (e) {}
-  setTimeout(() => location.reload(), 300);
- }
-};
+function vEnd(){const e=game.teams.length;if(game.show<e){const a=verdictOrder()[game.show],t=analyse(a)
+;return`<div class="chips"><span class="chip">Verdict ${game.show+1}/${e}</span></div>\n    <div class="card center vc">\n      ${face(a,'big')}\n      <p class="turn" style="--c:${TEAMS[a].c}">${L(a)}</p>\n      <p class="role">Taux d’amour</p>\n      <p class="love" data-to="${t.love}">${t.love} %</p>\n      <h2 class="show">${esc(t.title)}</h2>\n      <ul class="lines">${t.lines.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>\n    </div>`+endNav(game.show===e-1?'Voir le palmarès':'Couple suivant')
+}if(game.show===e)return vAwards();if(game.show===e+1)return vNumbers();const a=game.teams.slice().sort((e,a)=>total(a)-total(e)),t=total(a[0]),s=total(a[a.length-1]),n=a.filter(e=>total(e)===t),o=1===n.length,c=n[0]
+;return`<canvas id="confetti" aria-hidden="true"></canvas>\n    <h2 class="show on-pink">${o?L(c)+' !':'Égalité au sommet !'}</h2>\n    <p class="tag">${o?pair(c)+', duo en or de la soirée.':n.map(L).join(' et ')+' finissent à '+plural(t)+'.'}</p>`+boardHTML(!1)+'<ol class="rank">'+a.map(e=>`<li style="--c:${TEAMS[e].c}">${face(e,'sm')}<b>${L(e)}</b>\n      ${total(e)===t?'<span class="badge">Duo en or</span>':total(e)===s?'<span class="badge low">Fiasco</span>':''}${cardsHTML(e)}\n      <span class="end">${plural(total(e))} · ${analyse(e).love} %</span></li>`).join('')+'</ol>'+(boss()?'<button type="button" class="btn" data-act="again">Nouvelle partie</button>':'')+(boss()?'<div class="tools"><button type="button" class="link" data-act="back">Revenir en arrière</button></div>':'')
+}function countUp(e){const a=+e.dataset.to,t=performance.now(),s=void 0===e.dataset.sfx?1600:1200;!function n(o){if(!e.isConnected)return;const c=Math.min(1,(o-t)/s);e.textContent=Math.round(a*(1-Math.pow(1-c,3)))+(void 0===e.dataset.sfx?' %':e.dataset.sfx),c<1&&requestAnimationFrame(n)}(t)}
+const screen=()=>me.room?null!==me.team||me.watch?me.away?'away':game.started?'game':'lobby':'join':'home',where=()=>game.started?'end'===game.stage?'Partie terminée, au moment des verdicts.':`Partie arrêtée à la question ${game.q+1} sur ${QUESTIONS.length}.`:'La partie n’a pas encore commencé.';function menuHTML(){
+const e=boss()&&game.started
+;return`<div class="sheet" role="dialog" aria-label="Menu de la partie"><div class="card center">\n      <p class="sub">Menu</p>\n      <button type="button" class="btn" data-act="pause">Mettre en pause</button>\n      <p class="note">${e?'Vous revenez à l’accueil et les autres couples voient « Pause ». La partie reprend là où elle s’est arrêtée.':'Ce téléphone revient à l’accueil. La partie se reprend là où elle en est.'}</p>\n      <button type="button" class="btn plain" data-act="quit">${ui.confirm?'Appuyer encore pour quitter':'Quitter la partie'}</button>\n      ${e?'<p class="note">Quitter arrête la partie pour tout le monde.</p>':''}\n      <button type="button" class="link" data-act="menu">Fermer</button>\n    </div></div>`
+}function vAway(){
+return`<h1 class="logo big"><span class="l1">Duo</span><span class="l2">ou</span><span class="l3">Fiasco</span></h1>\n    <div class="card center">\n      <p class="show">Partie en pause</p>\n      <p class="role">${null!==me.team?'<b>'+L(me.team)+'</b> · ':''}${where()}</p>\n      <button type="button" class="btn" data-act="resume">Reprendre la partie</button>\n      <button type="button" class="link" data-act="quit">${ui.confirm?'Appuyer encore pour quitter':'Quitter cette partie'}</button>\n      ${boss()&&game.started?'<p class="note">Quitter arrête la partie pour tout le monde.</p>':''}\n    </div>`
+}function vPaused(){return`<div class="card center">\n      <p class="show">Pause</p>\n      <p class="role">${boss()?'La partie est en pause.':'Le maître du jeu revient dans un instant.'} ${where()}</p>\n      ${boss()?'<button type="button" class="btn" data-act="resume">Reprendre la partie</button>':''}\n    </div>`}
+function viewId(){const e=screen();if('home'===e||'join'===e)return e;if('away'===e||'game'===e&&game.pause)return[e,'p',game.pause,game.started,game.q,game.stage,me.team,boss(),ui.confirm,ui.menu].join('|')
+;if('lobby'===e)return'lobby|'+ALL.map(e=>here(e)?teamsDoc[e].id+teamsDoc[e].team:'').join('|')+'|'+[game.host,me.team,ui.copied,ui.confirm,ui.cfg,JSON.stringify(me.cfg),ui.menu].join('|')
+;const a=[game.gid,game.q,game.turn,game.stage,game.show,me.team,boss(),ui.fix,ui.confirm,ui.menu,ui.cardMenu,game.cards.join(''),game.direct.join(''),game.cardT].join('|')
+;return'board'===game.stage||'end'===game.stage?'b|'+a+'|'+game.scores.join(','):writing()?'w|'+a+'|'+(me.lock===lockKey())+'|'+curQ().pick:'o|'+a+'|'+(Date.now()<ui.rollUntil)+'|'+game.rev}function fit(){const e=$('#game');e.style.zoom=''
+;if(!!('game'!==screen()||game.pause||ui.menu||ui.cardMenu||'end'===game.stage||'board'===game.stage||writing()&&'open'===QUESTIONS[game.q].t))return;const a=document.documentElement.scrollHeight-window.innerHeight;a>0&&e.offsetHeight>0&&(e.style.zoom=Math.max(.7,(e.offsetHeight-a-2)/e.offsetHeight).toFixed(3))}
+let lastView='',lastScroll='';function render(){const e=screen(),a='lobby'===e||'game'===e||'away'===e;'away'===e&&(ui.menu=!1);const t='game'===e&&boss()&&!game.pause&&'end'!==game.stage;$('#cardBtn').hidden=!t,t||(ui.cardMenu=!1),$('#join').hidden=a,$('#game').hidden=!a,$('#top').hidden=!a||'away'===e,
+$('#conn').hidden=!me.room||online()||!(ui.once||ui.slow),$('#conn').textContent=ui.once?'Connexion perdue, on se reconnecte…':'Connexion au plateau impossible pour l’instant. Vérifiez le réseau.',$('#notice').hidden=!notice,$('#notice').textContent=notice;const s=$('#soundBtn')
+;if(s.setAttribute('aria-pressed',me.sound),s.textContent=me.sound?'Son activé':'Son coupé',!a)return lastView=e,void syncForm();const n=viewId();if(n!==lastView){lastView=n;const a='game'===e&&'end'===game.stage&&!game.pause,t='game'===e&&game.pause
+;$('#game').innerHTML=(ui.menu?menuHTML():ui.cardMenu?cardMenuHTML():'')+('away'===e?vAway():'lobby'===e?vLobby():t?vPaused():a?vEnd():'board'===game.stage?vBoard():writing()?vWrite():vTurn());const s=e+'|'+[game.gid,game.q,game.turn,game.stage,'game'===e&&!writing(),me.lock,game.pause].join('|')
+;s!==lastScroll&&(lastScroll=s,window.scrollTo(0,0));const o=game.gid+':'+game.stage;a&&game.show>=game.teams.length+2&&ui.confettiFor!==o&&(ui.confettiFor=o,confetti());const c=$('.love');c&&!calm()&&countUp(c),fit()}else{const e=$('#locks');e&&(e.innerHTML=locksHTML())}}function advance(){
+game.turn+1>=game.teams.length?commit({stage:'board',turn:0,answer:null}):commit({turn:game.turn+1,stage:'oral',answer:null})}const act={pick(e){playing()&&(curQ().pick=+e.dataset.i)},lock(){if(!playing()||!writing())return
+;const e=QUESTIONS[game.q],a=curQ(),t='qcm'===e.t?null===a.pick?'':fill(e.o[a.pick],me.team):a.draft.trim();t&&(me.answers={[lockKey()]:t},me.picks={[lockKey()]:'qcm'===e.t?a.pick:null},me.times={[lockKey()]:Math.min(600,Math.max(1,Math.round((Date.now()-(a.at||Date.now()))/1e3)))},me.lock=lockKey(),publishTeam(),
+sfx('lock'))},edit(){playing()&&writing()&&me.lock===lockKey()&&(me.lock=null,publishTeam())},force(){boss()&&writing()&&(ui.confirm?commit({force:lockKey()}):ui.confirm=!0)},reveal(){if(!boss()||'oral'!==game.stage||!allLocked())return
+;const e=curTeam(),a=teamsDoc[e],t=!!a&&a.lock===lockKey(),s=t&&a.ans||'',n=game.answers.slice(),o=game.picks.slice(),c=game.times.slice();n[game.q]=(n[game.q]||[null,null,null]).slice(),n[game.q][e]=s,o[game.q]=(o[game.q]||[null,null,null]).slice(),o[game.q][e]=t?a.pick:null,
+c[game.q]=(c[game.q]||[null,null,null]).slice(),c[game.q][e]=t?a.secs:null,commit({stage:'revealed',answer:s,answers:n,picks:o,times:c})},verdict(e){const a=curTeam();if(!boss()||'revealed'!==game.stage)return;const t='1'===e.dataset.ok,s=game.results.slice(),n=game.scores.slice()
+;s[game.q]=(s[game.q]||[null,null,null,null]).slice(),s[game.q][a]=t,t&&(n[a]+=pts(QUESTIONS[game.q])),commit({stage:'judged',results:s,scores:n})},undo(){const e=curTeam();if(!boss()||'judged'!==game.stage)return;const a=game.results.slice(),t=game.scores.slice(),s=(a[game.q]||[null,null,null,null]).slice()
+;!0===s[e]&&(t[e]=Math.max(0,t[e]-pts(QUESTIONS[game.q]))),s[e]=null,a[game.q]=s,commit({stage:'revealed',results:a,scores:t})},nextTeam(){boss()&&'judged'===game.stage&&advance()},next(){boss()&&'board'===game.stage&&(game.q>=QUESTIONS.length-1?commit({stage:'end',show:0}):commit({q:game.q+1,turn:0,stage:'oral',
+answer:null,force:null}))},more(){boss()&&'end'===game.stage&&game.show<game.teams.length+2&&commit({show:game.show+1})},back(){boss()&&'end'===game.stage&&game.show>0&&commit({show:game.show-1})},fix(){boss()&&(ui.fix=!ui.fix)},adj(e){if(!boss()||'board'!==game.stage)return;const a=game.scores.slice(),t=+e.dataset.t
+;a[t]=Math.max(0,Math.min(maxPts(),a[t]+ +e.dataset.d)),commit({scores:a})},start(){const e=present(),a=cfg();if(!boss()||game.started||e.length<2||!a.th.length)return;const t=draw(a);t.length&&(ui.cfg=!1,commit({started:!0,gid:game.gid+1,teams:e,qs:t,q:0,turn:0,stage:'oral',answer:null,results:[],scores:[0,0,0,0],
+force:null,answers:[],picks:[],times:[],show:0,cards:[0,0,0],direct:[0,0,0],cardSeq:0,cardT:null,pause:!1}))},cfg(){boss()&&!game.started&&(ui.cfg=!ui.cfg)},cfgN(e){boss()&&(me.cfg=Object.assign(cfg(),{n:+e.dataset.n}))},cfgLv(e){boss()&&(me.cfg=Object.assign(cfg(),{lv:+e.dataset.lv}))},cfgTh(e){if(!boss())return
+;const a=cfg(),t=e.dataset.th;a.th=a.th.includes(t)?a.th.filter(e=>e!==t):a.th.concat(t),me.cfg=a},cfgAll(){if(!boss())return;const e=cfg();e.th=e.th.length===THEMES.length?[]:THEMES.map(e=>e[0]),me.cfg=e},again(){boss()&&'end'===game.stage&&commit({started:!1})},leave(){if(null!==me.team){const e=me.team;me.v++,
+teamsDoc[e]=Object.assign(myDoc(),{gone:!0}),pub('t/'+e,teamsDoc[e]),me.team=null,me.lock=null}me.watch=!1,me.away=!1,ui.sel=null,ui.picked=!1},copy(){const e=$('#shareLink'),a=()=>{ui.copied=!0,render(),setTimeout(()=>{ui.copied=!1,render()},2e3)};try{navigator.clipboard.writeText(e.value).then(a,()=>{e.focus(),
+e.select()})}catch(a){e.focus(),e.select()}},menu(){ui.menu=!ui.menu},cards(){ui.cardMenu=!ui.cardMenu},card(e){const a=+e.dataset.t,t='r'===e.dataset.k;if(!boss()||!game.started||'end'===game.stage||!game.teams.includes(a))return;const s=game.cards.slice(),n=game.direct.slice();t?n[a]++:s[a]++,ui.cardMenu=!1,commit({
+cards:s,direct:n,cardSeq:game.cardSeq+1,cardT:a,cardK:t?'r':'y'})},uncard(){const e=game.cardT,a='r'===game.cardK;if(!boss()||null===e)return;const t=game.cards.slice(),s=game.direct.slice();(a?s[e]:t[e])&&(a?s[e]--:t[e]--,commit({cards:t,direct:s,cardT:null}))},pause(){ui.menu=!1,me.away=!0,
+boss()&&game.started&&!game.pause&&commit({pause:!0})},resume(){me.away=!1,boss()&&game.started&&game.pause&&commit({pause:!1})},quit(){if(ui.confirm){boss()&&game.started&&commit({started:!1}),null!==me.team&&act.leave(),me.room=null,me.watch=!1,me.away=!1,dropGame(),save();try{
+history.replaceState(null,'',location.pathname+location.search)}catch(e){}setTimeout(()=>location.reload(),300)}else ui.confirm=!0}},KEEP_CONFIRM={force:1,skip:1,quit:1};$('#game').addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a||a.disabled||!act[a.dataset.act])return
+;const t=a.dataset.act,s=ui.confirm;notice='',act[t](a),KEEP_CONFIRM[t]&&!s||(ui.confirm=!1),save(),render()}),$('#game').addEventListener('error',e=>{'IMG'===e.target.tagName&&e.target.remove()},!0),$('#game').addEventListener('input',e=>{'openAns'===e.target.id&&(curQ().draft=e.target.value,
+$('#lockBtn').disabled=''===e.target.value.trim(),save())}),$('#game').addEventListener('keydown',e=>{'Enter'===e.key&&'openAns'===e.target.id&&(e.preventDefault(),$('#lockBtn').click())}),$('#menuBtn').addEventListener('click',()=>{ui.menu=!ui.menu,ui.cardMenu=!1,ui.confirm=!1,render()}),
+$('#cardBtn').addEventListener('click',()=>{boss()&&(ui.cardMenu=!ui.cardMenu,ui.menu=!1,ui.confirm=!1,render())}),$('#soundBtn').addEventListener('click',()=>{me.sound=!me.sound,save(),render(),me.sound&&(wake(),setTimeout(()=>sfx('lock'),60))});
