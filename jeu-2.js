@@ -1,225 +1,34 @@
-function slide(f0, f1, at, dur, type, vol) {
- const o = AC.createOscillator(), g = AC.createGain();
- o.type = type;
- o.frequency.setValueAtTime(f0, at);
- o.frequency.exponentialRampToValueAtTime(f1, at + dur);
- g.gain.setValueAtTime(1e-4, at);
- g.gain.linearRampToValueAtTime(vol, at + .03);
- g.gain.setValueAtTime(vol, at + dur * .8);
- g.gain.exponentialRampToValueAtTime(1e-4, at + dur);
- o.connect(g);
- g.connect(AC.destination);
- o.start(at);
- o.stop(at + dur + .03);
-}
-
-function boardSfx(g) {
- if (!me.sound || !AC || AC.state !== 'running') return;
- if (calm()) {
-  sfx('tada');
-  return;
- }
- try {
-  const res = g.results[g.q] || [], t0 = AC.currentTime;
-  g.teams.forEach((t, i) => {
-   const at = t0 + colDelay(i);
-   if (res[t] === true) {
-    slide(240, 900, at, .85, 'triangle', .12);
-    beep(1175, at + .9, .16, 'square', .06);
-    beep(1568, at + 1.02, .22, 'square', .06);
-   } else if (res[t] === false) {
-    slide(311, 294, at + .1, .28, 'sawtooth', .07);
-    slide(277, 262, at + .42, .28, 'sawtooth', .07);
-    slide(247, 165, at + .74, .7, 'sawtooth', .07);
-   }
-  });
- } catch (e) {}
-}
-
-function sfx(k) {
- if (!me.sound || !AC || AC.state !== 'running') return;
- try {
-  const t = AC.currentTime + .02;
-  if (k === 'lock') {
-   beep(660, t, .09);
-   beep(880, t + .1, .14);
-  } else if (k === 'reveal') {
-   for (let i = 0; i < 16; i++) beep(180 + i * 14, t + i * .07, .05, 'triangle', .09);
-   [ 523, 659, 784, 1047 ].forEach((f, i) => beep(f, t + 1.2 + i * .09, .35));
-  } else if (k === 'tada') {
-   [ 523, 659, 784, 1047 ].forEach((f, i) => beep(f, t + i * .09, .35));
-  } else if (k === 'ok') {
-   [ 784, 988, 1319 ].forEach((f, i) => beep(f, t + i * .08, .3, 'triangle', .1));
-  } else if (k === 'ko') {
-   beep(110, t, .55, 'sawtooth', .09);
-   beep(104, t, .55, 'sawtooth', .09);
-  } else if (k === 'win') {
-   [ 523, 523, 523, 659, 784, 659, 784, 1047 ].forEach((f, i) => beep(f, t + i * .14, .3));
-  }
- } catch (e) {}
-}
-
-function effects(prev, g) {
- if (!ui.live) return;
- const same = prev.started && g.started && prev.gid === g.gid && prev.q === g.q && prev.turn === g.turn;
- if (same && prev.stage === 'oral' && g.stage === 'revealed') {
-  if (calm()) sfx('tada'); else {
-   ui.rollUntil = Date.now() + 1200;
-   setTimeout(render, 1230);
-   sfx('reveal');
-  }
- }
- if (same && prev.stage === 'revealed' && g.stage === 'judged') {
-  const t = curTeam(), ok = !!(g.results[g.q] && g.results[g.q][t]);
-  stamp(t, ok, pts(QUESTIONS[g.q]));
-  sfx(ok ? 'ok' : 'ko');
- }
- if (g.started && g.stage === 'end' && (prev.stage !== 'end' || prev.show !== g.show)) sfx(g.show >= g.teams.length + 2 ? 'win' : 'reveal');
- if (g.started && g.stage === 'board' && prev.stage !== 'board') boardSfx(g);
- if (!prev.started && g.started) sfx('tada');
-}
-
-let stampTimer = 0;
-
-function stamp(t, ok, p) {
- const el = $('#stamp');
- el.className = 'stamp ' + (ok ? 'ok' : 'ko');
- el.innerHTML = `<div class="stamp-in"><span class="s1">${ok ? 'Bravo !' : 'Fiasco !'}</span>` + `<span class="s2">${ok ? '+' + p : '0 point'} pour ${L(t)}</span></div>`;
- el.hidden = false;
- clearTimeout(stampTimer);
- stampTimer = setTimeout(() => {
-  el.hidden = true;
- }, 1300);
-}
-
-function confetti() {
- const c = $('#confetti');
- if (!c || calm()) return;
- const x = c.getContext('2d'), cols = [ '#ffd034', '#19c9c2', '#fff4d9', '#ff5347', '#4a93ff' ];
- const w = c.width = innerWidth, h = c.height = innerHeight;
- const bits = Array.from({
-  length: 90
- }, () => ({
-  x: Math.random() * w,
-  y: -Math.random() * h,
-  s: 6 + Math.random() * 8,
-  v: 2 + Math.random() * 3,
-  a: Math.random() * 6,
-  c: cols[Math.random() * cols.length | 0]
- }));
- const t0 = performance.now();
- (function tick(now) {
-  if (!c.isConnected) return;
-  x.clearRect(0, 0, w, h);
-  if (now - t0 > 6e3) return;
-  bits.forEach(b => {
-   b.y += b.v;
-   b.a += .08;
-   x.save();
-   x.translate(b.x + Math.sin(b.a) * 12, b.y);
-   x.rotate(b.a);
-   x.fillStyle = b.c;
-   x.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2);
-   x.restore();
-   if (b.y > h + 20) b.y = -20;
-  });
-  requestAnimationFrame(tick);
- })(t0);
-}
-
-function chips(extra) {
- return `<div class="chips"><span class="chip">${extra || 'Question ' + (game.q + 1) + '/' + QUESTIONS.length}</span>` + `<span class="chip pts">${plural(pts(QUESTIONS[game.q]))}</span>` + (extra ? '' : `<span class="chip lv${QUESTIONS[game.q].lv}">${LEVELS[QUESTIONS[game.q].lv]}</span>`) + `</div>`;
-}
-
-const pair = t => esc(tn(t)[0]) + ' &amp; ' + esc(tn(t)[1]);
-
-function locksHTML() {
- if (!ui.okSeen || ui.okSeen.key !== lockKey()) ui.okSeen = {
-  key: lockKey(),
-  t: {}
- };
- return game.teams.map(t => {
-  const ok = locked(t), fresh = ok && !ui.okSeen.t[t];
-  ui.okSeen.t[t] = ok;
-  return `<li class="${ok ? 'ok' : 'wait'}${fresh ? ' fresh' : ''}" style="--c:${TEAMS[t].c}" aria-label="${L(t)} : ${ok ? 'a répondu' : 'réfléchit encore'}">` + `${face(t, '')}<span class="tick" aria-hidden="true">✓</span><span class="nm">${L(t)}</span></li>`;
- }).join('');
-}
-
-const DUO = `<svg class="duo-body" viewBox="0 0 100 74" aria-hidden="true">\n  <ellipse class="sh" cx="50" cy="70" rx="44" ry="4"/>\n  <path class="a" d="M19 50 V67 M31 50 V67 M69 50 V67 M81 50 V67"/><path class="a2" d="M19 50 V67 M31 50 V67 M69 50 V67 M81 50 V67"/>\n  <g class="wl"><path class="a" d="M12 26 L3 9"/><path class="a2" d="M12 26 L3 9"/><circle class="h" cx="3" cy="8" r="4.5"/></g>\n  <g class="wr"><path class="a" d="M88 26 L97 9"/><path class="a2" d="M88 26 L97 9"/><circle class="h" cx="97" cy="8" r="4.5"/></g>\n  <rect class="b" x="10" y="10" width="30" height="46" rx="15" transform="rotate(7 25 56)"/>\n  <rect class="b" x="60" y="10" width="30" height="46" rx="15" transform="rotate(-7 75 56)"/>\n  <path class="a" d="M43 27 Q58 42 76 36"/><path class="a2" d="M43 27 Q58 42 76 36"/><circle class="h" cx="77" cy="36" r="4"/>\n  <path class="a" d="M57 30 Q43 46 25 41"/><path class="a2" d="M57 30 Q43 46 25 41"/><circle class="h" cx="24" cy="41" r="4"/>\n</svg>`;
-
-function stageHTML() {
- const seen = ui.seen || (ui.seen = {}), full = present().length === ALL.length;
- const cast = ALL.map((t, i) => {
-  const on = here(t), fresh = on && !seen[t];
-  seen[t] = on;
-  return `<div class="guy ${on ? 'on' : 'off'}${fresh ? ' fresh' : ''}" style="--c:${TEAMS[t].c};--k:${i}">\n        ${on ? `<span class="pair"><span class="heart">♥</span><span class="heads2">${pface(t, 0)}${pface(t, 1)}</span>${DUO}</span>` : '<span class="head"><span class="face big ghost">?</span></span>'}\n        <span class="pupitre">${on ? L(t) : esc(tn(t).join(' & '))}</span>\n      </div>`;
- }).join('');
- return `<div class="stage${full ? ' full' : ''}">\n      <span class="onair">${full ? 'Antenne imminente' : 'Bientôt à l’antenne'}</span>\n      <span class="beam b1"></span><span class="beam b2"></span>\n      <div class="cast">${cast}</div>\n    </div>`;
-}
-
-function cfg() {
- const c = me.cfg || {}, ids = THEMES.map(x => x[0]);
- return {
-  n: N_OPEN[c.n] ? c.n : 20,
-  lv: [ 1, 2, 3 ].includes(c.lv) ? c.lv : 0,
-  th: Array.isArray(c.th) ? ids.filter(id => c.th.includes(id)) : THEMES.filter(x => !x[2]).map(x => x[0])
- };
-}
-
-function shuffle(a) {
- for (let i = a.length - 1; i > 0; i--) {
-  const j = Math.random() * (i + 1) | 0, x = a[i];
-  a[i] = a[j];
-  a[j] = x;
- }
- return a;
-}
-
-function draw(c) {
- const used = me.used || [], nO = N_OPEN[c.n], take = (type, n) => {
-  const rank = q => (c.lv ? Math.abs(q.lv - c.lv) * 2 : 0) + (used.includes(q.id) ? 3 : 0);
-  const piles = shuffle(c.th.slice()).map(th => shuffle(BANK.filter(q => q.th === th && q.t === type)).sort((x, y) => rank(x) - rank(y)));
-  const out = [];
-  for (let r = 0; out.length < n && piles.some(p => p.length > r); r++) piles.forEach(p => {
-   if (p[r] && out.length < n) out.push(p[r].id);
-  });
-  return shuffle(out);
- };
- const qs = take('qcm', c.n - nO).concat(take('open', nO));
- me.used = used.filter(id => !qs.includes(id)).concat(qs).slice(-320);
- return qs;
-}
-
-function cfgHTML() {
- const c = cfg(), all = c.th.length === THEMES.length, nO = N_OPEN[c.n];
- const pool = BANK.filter(q => c.th.includes(q.th)), fit = pool.filter(q => !c.lv || q.lv === c.lv);
- const short = c.lv && (fit.filter(q => q.t === 'qcm').length < c.n - nO || fit.filter(q => q.t === 'open').length < nO);
- const note = !c.th.length ? 'Choisissez au moins un thème.' : `Le jeu piochera ${c.n} questions parmi ${fit.length}` + (short ? `, complétées par d’autres niveaux.` : '.');
- return `<div class="card tight cfg">\n      <p class="sub">Paramètres de la partie</p>\n      <p class="role"><b>Nombre de questions</b></p>\n      <div class="seg">${[ 5, 10, 15, 20 ].map(n => `<button type="button" data-act="cfgN" data-n="${n}" aria-pressed="${c.n === n}">${n}</button>`).join('')}</div>\n      <p class="role"><b>Niveau</b></p>\n      <div class="seg lv">${LEVELS.map((l, i) => `<button type="button" data-act="cfgLv" data-lv="${i}" aria-pressed="${c.lv === i}">${l}</button>`).join('')}</div>\n      <p class="role"><b>Thèmes</b> · <button type="button" class="link" data-act="cfgAll">${all ? 'Tout décocher' : 'Tout cocher'}</button></p>\n      <div class="tags">${THEMES.map(x => `<button type="button" class="${x[2] ? 'hot' : ''}" data-act="cfgTh" data-th="${x[0]}" aria-pressed="${c.th.includes(x[0])}">${x[1]}</button>`).join('')}</div>\n      <p class="note">En rouge : les thèmes épicés, à cocher si l’ambiance s’y prête.<br>${note}</p>\n      <button type="button" class="btn" data-act="cfg" ${c.th.length ? '' : 'disabled'}>Valider</button>\n    </div>`;
-}
-
-function vLobby() {
- const n = present().length, away = ALL.filter(t => !here(t));
- const tools = `<div class="tools">\n      <button type="button" class="link" data-act="leave">${me.team !== null ? 'Changer d’équipe' : 'Rejoindre'}</button>\n      <button type="button" class="link" data-act="quit">${ui.confirm ? 'Appuyer encore pour quitter' : 'Quitter cette partie'}</button>\n    </div>`;
- const dots = `<span class="dots"><i>.</i><i>.</i><i>.</i></span>`;
- if (!boss()) return `<h2 class="show on-pink">L’émission va bientôt commencer</h2>` + stageHTML() + `<p class="tag">${away.length ? 'On attend encore ' + away.map(pair).join(' et ') : 'Tout le monde est en plateau, ça va commencer'}${dots}</p>` + tools;
- if (ui.cfg) return `<h2 class="show on-pink">Le plateau</h2>` + cfgHTML();
- const c = cfg(), link = location.href.split('?')[0].split('#')[0] + '#' + me.room;
- const msg = 'Soirée jeu : ouvrez ce lien, un téléphone par couple. ' + link;
- const themes = c.th.length + (c.th.length > 1 ? ' thèmes' : ' thème') + (c.lv ? ', niveau ' + LEVELS[c.lv].toLowerCase() : '');
- return `<h2 class="show on-pink">Le plateau</h2>` + stageHTML() + `<div class="card tight">\n      <p class="role"><b>Envoyez ce lien aux autres couples.</b></p>\n      <input class="inp" id="shareLink" type="text" readonly aria-label="Lien de la partie" value="${esc(link)}">\n      <div class="two">\n        <a class="btn ok" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp</a>\n        <button type="button" class="btn" data-act="copy">${ui.copied ? 'Lien copié' : 'Copier le lien'}</button>\n      </div>\n    </div>\n    <button type="button" class="btn ghost" data-act="cfg">Paramètres · ${c.n} questions, ${themes}</button>\n    <button type="button" class="btn" data-act="start" ${n < 2 || !c.th.length ? 'disabled' : ''}>Lancer le jeu</button>\n    <p class="note">${away.length ? 'On attend encore ' + away.map(pair).join(' et ') + '.' : 'Tout le monde est là.'}</p>` + tools;
-}
-
-function vWrite() {
- const q = QUESTIONS[game.q], c = curQ();
- const hostTool = boss() ? `<div class="tools"><button type="button" class="link" data-act="force">${ui.confirm ? 'Appuyer encore pour passer à l’oral' : 'Débloquer : passer à l’oral'}</button></div>` : '';
- const top = `<div class="toprow">${chips()}<ul class="who3" id="locks" aria-label="Qui a répondu">${locksHTML()}</ul></div>`;
- if (!playing()) return top + `<p class="note">Les couples répondent en secret.</p>` + hostTool;
- const t = me.team, W = esc(Wn(t)), G = esc(Gn(t));
- if (me.lock === lockKey()) {
-  return top + `<div class="card center tight">\n      <p class="show">C’est dans la boîte !</p>\n      <p class="role">On attend les autres couples.</p>\n      <button type="button" class="link" data-act="edit">Modifier la réponse</button>\n    </div>` + hostTool;
- }
- const ready = q.t === 'qcm' ? c.pick !== null : c.draft.trim() !== '';
- const body = q.t === 'qcm' ? `<div class="opts">` + q.o.map((o, i) => `<button type="button" class="opt" data-act="pick" data-i="${i}" aria-pressed="${c.pick === i}"><span class="k">${'ABCD'[i]}</span><span>${esc(fill(o, t))}</span></button>`).join('') + `</div>` : `<div><label class="lbl" for="openAns">Réponse courte : un mot, un lieu, un titre</label>` + `<input class="inp" id="openAns" type="text" maxlength="60" autocomplete="off" value="${esc(c.draft)}"></div>`;
- return top + `<div class="card tight">\n    <div class="duo">${pface(t, game.q % 2)}<p class="role"><b>${W}</b> répond en secret. <b>${G}</b>, on ne regarde pas !</p></div>\n    <h2 class="question">${esc(fill(q.q, t))}</h2>\n    ${body}\n    <button type="button" class="btn" id="lockBtn" data-act="lock" ${ready ? '' : 'disabled'}>Verrouiller la réponse</button>\n  </div>` + hostTool;
+function effects(t,e){if(!ui.live||me.away||e.pause)return;const a=t.started&&e.started&&t.gid===e.gid&&t.q===e.q&&t.turn===e.turn;if(a&&'oral'===t.stage&&'revealed'===e.stage&&(calm()?sfx('tada'):(ui.rollUntil=Date.now()+1200,setTimeout(render,1230),sfx('reveal'))),a&&'revealed'===t.stage&&'judged'===e.stage){
+const t=curTeam(),a=!(!e.results[e.q]||!e.results[e.q][t]);stamp(t,a,pts(QUESTIONS[e.q])),sfx(a?'ok':'ko')}!e.started||'end'!==e.stage||'end'===t.stage&&t.show===e.show||sfx(e.show>=e.teams.length+2?'win':'reveal'),e.started&&'board'===e.stage&&'board'!==t.stage&&boardSfx(e),!t.started&&e.started&&sfx('tada'),
+t.started&&e.started&&t.gid===e.gid&&e.cardSeq>(0|t.cardSeq)&&null!==e.cardT&&showRef(e.cardT,'r'===e.cardK?'r':yel(e.cardT)%2==0?'yy':'y')}
+const REF='<svg class="ref-svg" viewBox="0 0 120 140" aria-hidden="true">\n  <defs><pattern id="refst" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#fff"/><rect width="6" height="12" fill="#1c1c22"/></pattern></defs>\n  <ellipse cx="60" cy="134" rx="34" ry="5" fill="rgba(0,0,0,.4)"/>\n  <g class="lg1"><path class="rl" d="M52 104 V127"/><path class="rs" d="M48 130 h10"/></g>\n  <g class="lg2"><path class="rl" d="M68 104 V127"/><path class="rs" d="M64 130 h10"/></g>\n  <path class="ra" d="M44 66 L28 90"/><circle class="rh" cx="27" cy="92" r="5"/>\n  <rect x="38" y="54" width="44" height="56" rx="16" fill="url(#refst)" stroke="#fff" stroke-width="3"/>\n  <g class="arm"><path class="ra" d="M78 66 L98 26"/><circle class="rh" cx="99" cy="24" r="5"/><rect class="rc" x="92" y="-2" width="17" height="24" rx="3" transform="rotate(14 100 10)"/></g>\n  <circle cx="60" cy="36" r="19" fill="#ffe3c4" stroke="#fff" stroke-width="3"/>\n  <path d="M41.2 33 a19 19 0 0 1 37.6 0 z" fill="#1c1c22"/><path d="M62 33 h25" stroke="#1c1c22" stroke-width="5" stroke-linecap="round"/>\n  <circle cx="54" cy="41" r="2.3" fill="#3a0a3e"/><circle cx="67" cy="41" r="2.3" fill="#3a0a3e"/>\n  <path d="M50 36.5 l6 1.5 M71 36.5 l-6 1.5" stroke="#3a0a3e" stroke-width="2" stroke-linecap="round"/>\n  <rect x="63" y="46" width="13" height="6" rx="3" fill="#cfd6e4" stroke="#3a0a3e" stroke-width="1.5"/>\n  <path class="wv" d="M82 43 q5 6 0 12"/><path class="wv" d="M88 40 q8 9 0 18"/><path class="wv" d="M94 37 q11 12 0 24"/>\n</svg>'
+;function whistle(t,e){const a=AC.createOscillator(),s=AC.createOscillator(),n=AC.createGain(),r=AC.createGain();a.type='sine',a.frequency.value=2550,s.frequency.value=36,n.gain.value=240,s.connect(n),n.connect(a.frequency),r.gain.setValueAtTime(1e-4,t),r.gain.linearRampToValueAtTime(.1,t+.02),
+r.gain.setValueAtTime(.1,t+e-.05),r.gain.exponentialRampToValueAtTime(1e-4,t+e),a.connect(r),r.connect(AC.destination),a.start(t),s.start(t),a.stop(t+e+.03),s.stop(t+e+.03)}function refSfx(t){const e='y'!==t,a='yy'===t;if(me.sound&&AC&&'running'===AC.state)try{const t=AC.currentTime+.02,s=a?3.1:2.5
+;if(calm())return void whistle(t,.5);slide(180,760,t+.02,.28,'sawtooth',.04);for(let e=0;e<5;e++)beep(e%2?150:120,t+.47+.19*e,.05,'square',.06);whistle(t+1.5,.16),whistle(t+1.72,.26),slide(320,980,t+2.02,.22,'triangle',.07),e?(a&&slide(900,300,t+2.5,.55,'triangle',.05),beep(62,t+s,.7,'sawtooth',.13),
+beep(98,t+s,.8,'square',.07),beep(104,t+s,.8,'square',.07),slide(311,294,t+s+.9,.26,'sawtooth',.07),slide(277,262,t+s+1.2,.26,'sawtooth',.07),slide(247,165,t+s+1.5,.7,'sawtooth',.07)):([392,494,587].forEach((e,a)=>beep(e,t+s+.07*a,.4,'triangle',.1)),slide(540,320,t+s+.35,.8,'sawtooth',.035))}catch(t){}}
+let refTimer=0,refTimer2=0;function showRef(t,e){const a='y'!==e,s='yy'===e,n=$('#ref'),r=calm()?3200:s?7e3:a?6300:5800;n.className='ref '+(a?'red':'yel')+(s?' ref2':''),n.style.setProperty('--k',a?'var(--ko)':'var(--sun)'),n.style.setProperty('--t1',s?'3.1s':'2.5s'),n.style.setProperty('--c',TEAMS[t].c)
+;const c=`<div class="tape"><span>${'Arbitrage · '.repeat(12)}</span></div>`
+;n.innerHTML='<span class="rbeam l"></span><span class="rbeam r"></span>'+c+`<div class="ref-mid"><span class="rays"></span>\n      <p class="ref-h">Arbitrage !</p>\n      <div class="cardzone">${s?'<i class="ycard a"></i><i class="ycard b"></i>':''}<i class="flash"></i><span class="bigcard"></span></div>\n      <p class="ref-name">${a?'Carton rouge !':'Carton jaune !'}</p>\n      <div class="ref-who">${face(t,'')}<span class="turn">${L(t)}</span>${a?'<span class="ref-pen">−0,5 point</span>':''}</div>\n      <p class="ref-sub">${s?'Deuxième carton jaune : ça fait rouge. La partie continue.':a?'Rouge direct, sans avertissement. La partie continue.':'Attention : au prochain carton jaune, c’est rouge.'}</p>\n    </div><p class="triit" aria-hidden="true">Triiit !</p><div class="ref-floor">${REF}</div>`+c.replace('class="tape"','class="tape b"'),
+n.setAttribute('role','alert'),n.hidden=!1,clearTimeout(refTimer),clearTimeout(refTimer2),refTimer2=setTimeout(()=>n.classList.add('out'),r-350),refTimer=setTimeout(()=>{n.hidden=!0,n.innerHTML=''},r),refSfx(e)}function cardMenuHTML(){const t=game.cardT,e=null!==t&&('r'===game.cardK?game.direct[t]:yel(t))
+;return'<div class="sheet" role="dialog" aria-label="Donner un carton"><div class="card center">\n      <p class="sub">Carton pour qui ?</p>'+game.teams.map(t=>`<div class="pick" data-t="${t}" style="--c:${TEAMS[t].c}">${face(t,'')}<span class="pk"><span>${L(t)}</span>\n        <small>${cardsHTML(t)} ${(t=>yel(t)%2?'Déjà un jaune : le prochain fait rouge':reds(t)?reds(t)>1?reds(t)+' cartons rouges':'Un carton rouge':'Aucun carton')(t)}</small></span>\n        <button type="button" class="cbtn" data-act="card" data-t="${t}" data-k="y" aria-label="Carton jaune pour ${L(t)}"><i></i></button>\n        <button type="button" class="cbtn r" data-act="card" data-t="${t}" data-k="r" aria-label="Carton rouge direct pour ${L(t)}"><i></i></button></div>`).join('')+'<p class="note">Jaune : avertissement, deux jaunes font un rouge.<br>Rouge : −0,5 point tout de suite.</p>'+(e?`<button type="button" class="link" data-act="uncard">Annuler le dernier carton (${L(t)})</button>`:'')+'<button type="button" class="link" data-act="cards">Fermer</button>\n    </div></div>'
+}let stampTimer=0;function stamp(t,e,a){const s=$('#stamp');s.className='stamp '+(e?'ok':'ko'),s.innerHTML=`<div class="stamp-in"><span class="s1">${e?'Bravo !':'Fiasco !'}</span><span class="s2">${e?'+'+a:'0 point'} pour ${L(t)}</span></div>`,s.hidden=!1,clearTimeout(stampTimer),stampTimer=setTimeout(()=>{s.hidden=!0
+},1300)}function confetti(){const t=$('#confetti');if(!t||calm())return;const e=t.getContext('2d'),a=['#ffd034','#19c9c2','#fff4d9','#ff5347','#4a93ff'],s=t.width=innerWidth,n=t.height=innerHeight,r=Array.from({length:90},()=>({x:Math.random()*s,y:-Math.random()*n,s:6+8*Math.random(),v:2+3*Math.random(),
+a:6*Math.random(),c:a[Math.random()*a.length|0]})),c=performance.now();!function a(l){t.isConnected&&(e.clearRect(0,0,s,n),l-c>6e3||(r.forEach(t=>{t.y+=t.v,t.a+=.08,e.save(),e.translate(t.x+12*Math.sin(t.a),t.y),e.rotate(t.a),e.fillStyle=t.c,e.fillRect(-t.s/2,-t.s/4,t.s,t.s/2),e.restore(),t.y>n+20&&(t.y=-20)}),
+requestAnimationFrame(a)))}(c)}function chips(t){return`<div class="chips"><span class="chip">${t||'Question '+(game.q+1)+'/'+QUESTIONS.length}</span><span class="chip pts">${plural(pts(QUESTIONS[game.q]))}</span>`+(t?'':`<span class="chip lv${QUESTIONS[game.q].lv}">${LEVELS[QUESTIONS[game.q].lv]}</span>`)+'</div>'}
+const pair=t=>esc(tn(t)[0])+' &amp; '+esc(tn(t)[1]);function locksHTML(){return ui.okSeen&&ui.okSeen.key===lockKey()||(ui.okSeen={key:lockKey(),t:{}}),game.teams.map(t=>{const e=locked(t),a=e&&!ui.okSeen.t[t];return ui.okSeen.t[t]=e,
+`<li class="${e?'ok':'wait'}${a?' fresh':''}" style="--c:${TEAMS[t].c}" aria-label="${L(t)} : ${e?'a répondu':'réfléchit encore'}">${face(t,'')}${cardsHTML(t)}<span class="tick" aria-hidden="true">✓</span><span class="nm">${L(t)}</span></li>`}).join('')}
+const DUO='<svg class="duo-body" viewBox="0 0 100 74" aria-hidden="true">\n  <ellipse class="sh" cx="50" cy="70" rx="44" ry="4"/>\n  <path class="a" d="M19 50 V67 M31 50 V67 M69 50 V67 M81 50 V67"/><path class="a2" d="M19 50 V67 M31 50 V67 M69 50 V67 M81 50 V67"/>\n  <g class="wl"><path class="a" d="M12 26 L3 9"/><path class="a2" d="M12 26 L3 9"/><circle class="h" cx="3" cy="8" r="4.5"/></g>\n  <g class="wr"><path class="a" d="M88 26 L97 9"/><path class="a2" d="M88 26 L97 9"/><circle class="h" cx="97" cy="8" r="4.5"/></g>\n  <rect class="b" x="10" y="10" width="30" height="46" rx="15" transform="rotate(7 25 56)"/>\n  <rect class="b" x="60" y="10" width="30" height="46" rx="15" transform="rotate(-7 75 56)"/>\n  <path class="a" d="M43 27 Q58 42 76 36"/><path class="a2" d="M43 27 Q58 42 76 36"/><circle class="h" cx="77" cy="36" r="4"/>\n  <path class="a" d="M57 30 Q43 46 25 41"/><path class="a2" d="M57 30 Q43 46 25 41"/><circle class="h" cx="24" cy="41" r="4"/>\n</svg>'
+;function stageHTML(){const t=ui.seen||(ui.seen={}),e=present().length===ALL.length;return`<div class="stage${e?' full':''}">\n      <span class="onair">${e?'Antenne imminente':'Bientôt à l’antenne'}</span>\n      <span class="beam b1"></span><span class="beam b2"></span>\n      <div class="cast">${ALL.map((e,a)=>{
+const s=here(e),n=s&&!t[e]
+;return t[e]=s,`<div class="guy ${s?'on':'off'}${n?' fresh':''}" style="--c:${TEAMS[e].c};--k:${a}">\n        ${s?`<span class="pair"><span class="heart">♥</span><span class="heads2">${pface(e,0)}${pface(e,1)}</span>${DUO}</span>`:'<span class="head"><span class="face big ghost">?</span></span>'}\n        <span class="pupitre">${s?L(e):esc(tn(e).join(' & '))}</span>\n      </div>`
+}).join('')}</div>\n    </div>`}function cfg(){const t=me.cfg||{},e=THEMES.map(t=>t[0]);return{n:N_OPEN[t.n]?t.n:20,lv:[1,2,3].includes(t.lv)?t.lv:0,th:Array.isArray(t.th)?e.filter(e=>t.th.includes(e)):THEMES.filter(t=>!t[2]).map(t=>t[0])}}function shuffle(t){for(let e=t.length-1;e>0;e--){
+const a=Math.random()*(e+1)|0,s=t[e];t[e]=t[a],t[a]=s}return t}function draw(t){const e=me.used||[],a=N_OPEN[t.n],s=(a,s)=>{const n=a=>(t.lv?2*Math.abs(a.lv-t.lv):0)+(e.includes(a.id)?3:0),r=shuffle(t.th.slice()).map(t=>shuffle(BANK.filter(e=>e.th===t&&e.t===a)).sort((t,e)=>n(t)-n(e))),c=[]
+;for(let t=0;c.length<s&&r.some(e=>e.length>t);t++)r.forEach(e=>{e[t]&&c.length<s&&c.push(e[t].id)});return shuffle(c)},n=s('qcm',t.n-a).concat(s('open',a));return me.used=e.filter(t=>!n.includes(t)).concat(n).slice(-320),n}function cfgHTML(){
+const t=cfg(),e=t.th.length===THEMES.length,a=N_OPEN[t.n],s=BANK.filter(e=>t.th.includes(e.th)).filter(e=>!t.lv||e.lv===t.lv),n=t.lv&&(s.filter(t=>'qcm'===t.t).length<t.n-a||s.filter(t=>'open'===t.t).length<a),r=t.th.length?`Le jeu piochera ${t.n} questions parmi ${s.length}`+(n?', complétées par d’autres niveaux.':'.'):'Choisissez au moins un thème.'
+;return`<div class="card tight cfg">\n      <p class="sub">Paramètres de la partie</p>\n      <p class="role"><b>Nombre de questions</b></p>\n      <div class="seg">${[5,10,15,20].map(e=>`<button type="button" data-act="cfgN" data-n="${e}" aria-pressed="${t.n===e}">${e}</button>`).join('')}</div>\n      <p class="role"><b>Niveau</b></p>\n      <div class="seg lv">${LEVELS.map((e,a)=>`<button type="button" data-act="cfgLv" data-lv="${a}" aria-pressed="${t.lv===a}">${e}</button>`).join('')}</div>\n      <p class="role"><b>Thèmes</b> · <button type="button" class="link" data-act="cfgAll">${e?'Tout décocher':'Tout cocher'}</button></p>\n      <div class="tags">${THEMES.map(e=>`<button type="button" class="${e[2]?'hot':''}" data-act="cfgTh" data-th="${e[0]}" aria-pressed="${t.th.includes(e[0])}">${e[1]}</button>`).join('')}</div>\n      <p class="note">En rouge : les thèmes épicés, à cocher si l’ambiance s’y prête.<br>${r}</p>\n      <button type="button" class="btn" data-act="cfg" ${t.th.length?'':'disabled'}>Valider</button>\n    </div>`
+}function vLobby(){
+const t=present().length,e=ALL.filter(t=>!here(t)),a=`<div class="tools">\n      <button type="button" class="link" data-act="leave">${null!==me.team?'Changer d’équipe':'Rejoindre'}</button>\n      <button type="button" class="link" data-act="quit">${ui.confirm?'Appuyer encore pour quitter':'Quitter cette partie'}</button>\n    </div>`
+;if(!boss())return'<h2 class="show on-pink">L’émission va bientôt commencer</h2>'+stageHTML()+`<p class="tag">${e.length?'On attend encore '+e.map(pair).join(' et '):'Tout le monde est en plateau, ça va commencer'}<span class="dots"><i>.</i><i>.</i><i>.</i></span></p>`+a
+;if(ui.cfg)return'<h2 class="show on-pink">Le plateau</h2>'+cfgHTML();const s=cfg(),n=location.href.split('?')[0].split('#')[0]+'#'+me.room,r='Soirée jeu : ouvrez ce lien, un téléphone par couple. '+n,c=s.th.length+(s.th.length>1?' thèmes':' thème')+(s.lv?', niveau '+LEVELS[s.lv].toLowerCase():'')
+;return'<h2 class="show on-pink">Le plateau</h2>'+stageHTML()+`<div class="card tight">\n      <p class="role"><b>Envoyez ce lien aux autres couples.</b></p>\n      <input class="inp" id="shareLink" type="text" readonly aria-label="Lien de la partie" value="${esc(n)}">\n      <div class="two">\n        <a class="btn ok" href="https://wa.me/?text=${encodeURIComponent(r)}" target="_blank" rel="noopener">WhatsApp</a>\n        <button type="button" class="btn" data-act="copy">${ui.copied?'Lien copié':'Copier le lien'}</button>\n      </div>\n    </div>\n    <button type="button" class="btn ghost" data-act="cfg">Paramètres · ${s.n} questions, ${c}</button>\n    <button type="button" class="btn" data-act="start" ${t<2||!s.th.length?'disabled':''}>Lancer le jeu</button>\n    <p class="note">${e.length?'On attend encore '+e.map(pair).join(' et ')+'.':'Tout le monde est là.'}</p>`+a
 }
