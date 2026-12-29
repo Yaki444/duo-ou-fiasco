@@ -1,198 +1,52 @@
-function passage() {
- const res = game.results[game.q] || [];
- return `<ul class="who3" aria-label="Ordre de passage">` + order().map((t, i) => {
-  const r = res[t], st = r === true ? 'ok' : r === false ? 'ko' : i === game.turn ? 'now' : 'wait';
-  const say = r === true ? 'bonne réponse' : r === false ? 'mauvaise réponse' : i === game.turn ? 'c’est son tour' : 'pas encore passé';
-  return `<li class="${st}" style="--c:${TEAMS[t].c}" aria-label="${L(t)} : ${say}">${face(t, '')}` + `<span class="tick" aria-hidden="true">${r === false ? '✗' : '✓'}</span><span class="nm">${L(t)}</span></li>`;
- }).join('') + `</ul>`;
+function vWrite(){
+const e=QUESTIONS[game.q],s=curQ(),a=boss()?`<div class="tools"><button type="button" class="link" data-act="force">${ui.confirm?'Appuyer encore pour passer à l’oral':'Débloquer : passer à l’oral'}</button></div>`:'',t=`<div class="toprow">${chips()}<ul class="who3" id="locks" aria-label="Qui a répondu">${locksHTML()}</ul></div>`
+;if(!playing())return t+'<p class="note">Les couples répondent en secret.</p>'+a;const n=me.team,o=esc(Wn(n)),l=esc(Gn(n))
+;if(me.lock===lockKey())return t+'<div class="card center tight">\n      <p class="show">C’est dans la boîte !</p>\n      <p class="role">On attend les autres couples.</p>\n      <button type="button" class="link" data-act="edit">Modifier la réponse</button>\n    </div>'+a
+;const r='qcm'===e.t?null!==s.pick:''!==s.draft.trim(),c='qcm'===e.t?'<div class="opts">'+e.o.map((e,a)=>`<button type="button" class="opt" data-act="pick" data-i="${a}" aria-pressed="${s.pick===a}"><span class="k">${'ABCD'[a]}</span><span>${esc(fill(e,n))}</span></button>`).join('')+'</div>':`<div><label class="lbl" for="openAns">Réponse courte : un mot, un lieu, un titre</label><input class="inp" id="openAns" type="text" maxlength="60" autocomplete="off" value="${esc(s.draft)}"></div>`
+;return t+`<div class="card tight">\n    <div class="duo">${pface(n,game.q%2)}<p class="role"><b>${o}</b> répond en secret. <b>${l}</b>, on ne regarde pas !</p></div>\n    <h2 class="question">${esc(fill(e.q,n))}</h2>\n    ${c}\n    <button type="button" class="btn" id="lockBtn" data-act="lock" ${r?'':'disabled'}>Verrouiller la réponse</button>\n  </div>`+a
+}function passage(){const e=game.results[game.q]||[];return'<ul class="who3" aria-label="Ordre de passage">'+order().map((s,a)=>{const t=e[s],n=!0===t?'ok':!1===t?'ko':a===game.turn?'now':'wait',o=!0===t?'bonne réponse':!1===t?'mauvaise réponse':a===game.turn?'c’est son tour':'pas encore passé'
+;return`<li class="${n}" style="--c:${TEAMS[s].c}" aria-label="${L(s)} : ${o}">${face(s,'')}${cardsHTML(s)}<span class="tick" aria-hidden="true">${!1===t?'✗':'✓'}</span><span class="nm">${L(s)}</span></li>`}).join('')+'</ul>'}
+const oralQ=(e,s)=>`<span class="hl">${esc(Gn(s))}</span>, `+esc(fill(e.qo||e.q[0].toLowerCase()+e.q.slice(1),s));function vTurn(){const e=curTeam(),s=QUESTIONS[game.q],a=boss(),t=`style="--c:${TEAMS[e].c}"`,n=(esc(Wn(e)),esc(Gn(e)),
+game.turn===game.teams.length-1),o=(game.results[game.q]||[])[e],l=Date.now()<ui.rollUntil,r=`<div class="toprow">${chips()}${passage()}</div>`;if('oral'===game.stage){const n='qcm'===s.t?'<ul class="choices">'+s.o.map(s=>`<li>${esc(fill(s,e))}</li>`).join('')+'</ul>':''
+;return r+`<div class="card tight" ${t}>\n      <div class="ask">${pface(e,1-game.q%2,'big')}<h2 class="question">${oralQ(s,e)}</h2></div>\n      ${n}\n      <p class="role">Réponse à voix haute, devant tout le monde.</p>\n      ${a?`<button type="button" class="btn" data-act="reveal">Révéler la réponse ${esc(de(Wn(e)))}</button>`:''}\n    </div>`
+}let c='';return l||'revealed'!==game.stage||(c=a?'<div class="two">\n        <button type="button" class="btn ok" data-act="verdict" data-ok="1">Bonne réponse</button>\n        <button type="button" class="btn ko" data-act="verdict" data-ok="0">Mauvaise réponse</button>\n      </div>':''),
+'judged'===game.stage&&(c=`<p class="vq">${o?'Bonne réponse : +'+pts(s):'Mauvaise réponse : 0 point'}</p>`+(a?`<button type="button" class="btn" data-act="nextTeam">${n?'Voir les scores':'Couple suivant'}</button>\n      <div class="tools"><button type="button" class="link" data-act="undo">Changer le verdict</button></div>`:'')),
+r+`<div class="card center">\n    <p class="turn" ${t}>${L(e)}</p>\n    <p class="question small">${esc(fill(s.q,e))}</p>\n    ${pface(e,game.q%2,'big')}\n    <p class="role">${l?'Roulement de tambour…':'Réponse '+esc(de(Wn(e)))}</p>\n    <p class="answer${l||'judged'===game.stage?' still':''}">${l?'…':esc(game.answer||'(pas de réponse)')}</p>\n  </div>`+c
+}const barPx=(e,s)=>Math.round(170*Math.max(0,e)/Math.max(6,s)),colDelay=e=>.4+1.1*e;function boardHTML(e){const s=game.results[game.q]||[],a=pts(QUESTIONS[game.q]),t=Math.max.apply(null,game.teams.map(total)),n=game.teams.some(e=>yel(e)||reds(e));return`<div class="strip big${e?'':' still'}">`+game.teams.map((o,l)=>{
+const r=e&&(!0===s[o]||!1===s[o]),c=e&&!0===s[o],i=total(o),u=c?i-a:i,p=r?`<span class="gain ${c?'ok':'ko'}">${c?'+'+a:'0'}</span>`:'',d=c&&!calm()?`<span class="num"><b class="old">${fmt(u)}</b><b class="new">${fmt(i)}</b></span>`:`<span class="num"><b>${fmt(i)}</b></span>`
+;return`<div class="col${r?c?' up':' sad':''}" style="--c:${TEAMS[o].c};--d:${colDelay(l).toFixed(1)}s"><div class="track">${p}${face(o,t>0&&i===t?'lead':'')}${d}<div class="bar${i>0?u>0?'':' born':' zero'}" style="--h:${barPx(i,t)}px;--from:${barPx(u,t)}px"></div></div><span class="lab">${L(o)}</span>${n?cardsHTML(o)||'<span class="cds"></span>':''}</div>`
+}).join('')+'</div>'}function vBoard(){const e=game.q===QUESTIONS.length-1,s=endsRound(game.q),a=roundOf(game.q),t=(game.results[game.q],
+e?'Fin du jeu':s?'Fin de la manche '+(a+1):'Les scores'),n=ui.fix?game.teams.map(e=>`<div class="fixrow" style="--c:${TEAMS[e].c}"><span class="dot"></span><b>${L(e)}</b>\n        <span class="end">${cardsHTML(e)} ${plural(total(e))}</span>\n        <button type="button" data-act="adj" data-t="${e}" data-d="-1" aria-label="Retirer 1 point à ${L(e)}">−</button>\n        <button type="button" data-act="adj" data-t="${e}" data-d="1" aria-label="Ajouter 1 point à ${L(e)}">+</button></div>`).join(''):'',o=e?'Lancer le final':s?'Manche suivante':'Question suivante',l=game.gid+':'+game.q,r=ui.boardSeen!==l&&!ui.fix
+;ui.boardSeen=l;const c=boss()
+;return chips('Après la question '+(game.q+1))+`<h2 class="show on-pink">${t}</h2>`+boardHTML(r)+n+(c?`<button type="button" class="btn" data-act="next">${o}</button>`:'')+(boss()?`<div class="tools"><button type="button" class="link" data-act="fix">${ui.fix?'Terminer la correction':'Corriger un score'}</button></div>`:'')
 }
-
-const oralQ = (q, t) => `<span class="hl">${esc(Gn(t))}</span>, ` + esc(fill(q.qo || q.q[0].toLowerCase() + q.q.slice(1), t));
-
-function vTurn() {
- const t = curTeam(), q = QUESTIONS[game.q], mine = boss(), col = `style="--c:${TEAMS[t].c}"`;
- const W = esc(Wn(t)), G = esc(Gn(t)), lastTeam = game.turn === game.teams.length - 1;
- const res = (game.results[game.q] || [])[t], rolling = Date.now() < ui.rollUntil;
- const hostSkip = '';
- const head = `<div class="toprow">${chips()}${passage()}</div>`;
- if (game.stage === 'oral') {
-  const list = q.t === 'qcm' ? `<ul class="choices">` + q.o.map(o => `<li>${esc(fill(o, t))}</li>`).join('') + `</ul>` : '';
-  return head + `<div class="card tight" ${col}>\n      <div class="ask">${pface(t, 1 - game.q % 2, 'big')}<h2 class="question">${oralQ(q, t)}</h2></div>\n      ${list}\n      <p class="role">Réponse à voix haute, devant tout le monde.</p>\n      ${mine ? `<button type="button" class="btn" data-act="reveal">Révéler la réponse ${esc(de(Wn(t)))}</button>` : ''}\n    </div>` + hostSkip;
- }
- let under = '';
- if (!rolling && game.stage === 'revealed') under = mine ? `<div class="two">\n        <button type="button" class="btn ok" data-act="verdict" data-ok="1">Bonne réponse</button>\n        <button type="button" class="btn ko" data-act="verdict" data-ok="0">Mauvaise réponse</button>\n      </div>` : '';
- if (game.stage === 'judged') under = `<p class="vq">${res ? 'Bonne réponse : +' + pts(q) : 'Mauvaise réponse : 0 point'}</p>` + (mine ? `<button type="button" class="btn" data-act="nextTeam">${lastTeam ? 'Voir les scores' : 'Couple suivant'}</button>\n      <div class="tools"><button type="button" class="link" data-act="undo">Changer le verdict</button></div>` : '');
- return head + `<div class="card center">\n    <p class="turn" ${col}>${L(t)}</p>\n    <p class="question small">${esc(fill(q.q, t))}</p>\n    ${pface(t, game.q % 2, 'big')}\n    <p class="role">${rolling ? 'Roulement de tambour…' : 'Réponse ' + esc(de(Wn(t)))}</p>\n    <p class="answer${rolling || game.stage === 'judged' ? ' still' : ''}">${rolling ? '…' : esc(game.answer || '(pas de réponse)')}</p>\n  </div>` + under + hostSkip;
-}
-
-const barPx = (sc, top) => Math.round(170 * Math.max(0, sc) / Math.max(6, top));
-
-const colDelay = i => .4 + i * 1.1;
-
-function boardHTML(anim) {
- const res = game.results[game.q] || [], p = pts(QUESTIONS[game.q]);
- const top = Math.max.apply(null, game.teams.map(t => game.scores[t]));
- return `<div class="strip big${anim ? '' : ' still'}">` + game.teams.map((t, i) => {
-  const judged = anim && (res[t] === true || res[t] === false), won = anim && res[t] === true;
-  const now = game.scores[t], prev = won ? Math.max(0, now - p) : now;
-  const gain = judged ? `<span class="gain ${won ? 'ok' : 'ko'}">${won ? '+' + p : '0'}</span>` : '';
-  const num = won ? `<span class="num"><b class="old">${prev}</b><b class="new">${now}</b></span>` : `<span class="num"><b>${now}</b></span>`;
-  return `<div class="col${judged ? won ? ' up' : ' sad' : ''}" style="--c:${TEAMS[t].c};--d:${colDelay(i).toFixed(1)}s"><div class="track">${gain}` + `${face(t, top > 0 && now === top ? 'lead' : '')}${num}` + `<div class="bar${now > 0 ? prev > 0 ? '' : ' born' : ' zero'}" style="--h:${barPx(now, top)}px;--from:${barPx(prev, top)}px"></div></div>` + `<span class="lab">${L(t)}</span></div>`;
- }).join('') + `</div>`;
-}
-
-function vBoard() {
- const last = game.q === QUESTIONS.length - 1, endOfRound = endsRound(game.q), r = roundOf(game.q);
- const res = game.results[game.q] || [];
- const title = last ? 'Fin du jeu' : endOfRound ? 'Fin de la manche ' + (r + 1) : 'Les scores';
- const rows = ui.fix ? game.teams.map(t => `<div class="fixrow" style="--c:${TEAMS[t].c}"><span class="dot"></span><b>${L(t)}</b>\n        <span class="end">${plural(game.scores[t])}</span>\n        <button type="button" data-act="adj" data-t="${t}" data-d="-1" aria-label="Retirer 1 point à ${L(t)}">−</button>\n        <button type="button" data-act="adj" data-t="${t}" data-d="1" aria-label="Ajouter 1 point à ${L(t)}">+</button></div>`).join('') : '';
- const nextLabel = last ? 'Lancer le final' : endOfRound ? 'Manche suivante' : 'Question suivante';
- const canNext = boss();
- return chips('Après la question ' + (game.q + 1)) + `<h2 class="show on-pink">${title}</h2>` + boardHTML(!ui.fix && !ui.confirm) + rows + (canNext ? `<button type="button" class="btn" data-act="next">${nextLabel}</button>` : '') + (boss() ? `<div class="tools"><button type="button" class="link" data-act="fix">${ui.fix ? 'Terminer la correction' : 'Corriger un score'}</button></div>` : '');
-}
-
-const SAY_MISS = [ 'Sur {k}, {G} a séché. {W} s’en souviendra.', 'La question sur {k} ? {G} et {W} ne vivent visiblement pas dans le même couple.', 'Sur {k}, {G} a répondu à côté. Il va falloir en reparler à la maison.', 'Sur {k}, {G} a tenté sa chance. Raté.' ];
-
-const SAY_HIT = [ 'Sur {k}, {G} a visé juste : {W} n’a plus aucun secret.', 'Sur {k}, {G} lit dans les pensées {dW}.', 'Sans hésiter sur {k} : {G} connaît son sujet.', 'Sur {k}, {G} et {W} sont parfaitement raccord.' ];
-
-const SAY_PICK = [ 'Sur {k}, {W} a répondu « {o} ». On note.', 'Sur {k}, la réponse {dW} : « {o} ». Sans commentaire.', 'D’après {W}, sur {k} : « {o} ». {G} appréciera.', '{W} assume. Sur {k} : « {o} ».' ];
-
-function analyse(t) {
- const names = tn(t), max = maxPts(), love = Math.round(30 + 69 * Math.min(game.scores[t], max) / max);
- const title = love >= 88 ? 'Fusionnels' : love >= 72 ? 'Complices' : love >= 56 ? 'Bien rodés' : love >= 42 ? 'Colocataires amoureux' : 'Parfaits inconnus';
- const W = q => names[q % 2], G = q => names[1 - q % 2];
- const say = (list, q, o) => list[(QUESTIONS[q].id + t) % list.length].replace(/\{W\}/g, W(q)).replace(/\{G\}/g, G(q)).replace(/\{dW\}/g, de(W(q))).replace(/\{k\}/g, QUESTIONS[q].k).replace(/\{o\}/g, o || '');
- const res = q => game.results[q] ? game.results[q][t] : null, ok = q => res(q) === true, ko = q => res(q) === false;
- const g = [ 0, 0 ], lines = [];
- QUESTIONS.forEach((_, q) => {
-  if (ok(q)) g[1 - q % 2]++;
- });
- lines.push(g[0] === g[1] ? `Égalité : ${names[0]} et ${names[1]} se connaissent aussi bien, ou aussi mal, l’un que l’autre.` : `${names[g[0] > g[1] ? 0 : 1]} connaît mieux l’autre : ${Math.max(g[0], g[1])} bonnes réponses contre ${Math.min(g[0], g[1])}.`);
- const all = QUESTIONS.map((_, q) => q), open = q => QUESTIONS[q].t === 'open';
- const one = (arr, salt) => arr.length ? arr[(game.gid * 7 + t * 3 + salt) % arr.length] : undefined;
- const missed = all.filter(ko), found = all.filter(ok);
- const miss = one(missed.filter(open).length ? missed.filter(open) : missed, 1);
- const hit = one(found.filter(open).length ? found.filter(open) : found, 2);
- lines.push(miss === undefined ? 'Aucune erreur. Soit vous êtes fusionnels, soit vous avez triché.' : say(SAY_MISS, miss));
- if (hit !== undefined) lines.push(say(SAY_HIT, hit));
- const pick = q => game.picks[q] ? game.picks[q][t] : null;
- const tq = one(all.filter(q => !open(q) && [ 0, 1, 2, 3 ].includes(pick(q)) && q !== miss && q !== hit), 3);
- if (tq !== undefined) lines.push(say(SAY_PICK, tq, QUESTIONS[tq].o[pick(tq)].replace(/\{A\}/g, W(tq)).replace(/\{B\}/g, G(tq))));
- return {
-  love: love,
-  title: title,
-  lines: lines
- };
-}
-
-const verdictOrder = () => game.teams.slice().sort((a, b) => game.scores[a] - game.scores[b] || a - b);
-
-function stats() {
- const P = [], C = {}, Q = [], n = game.teams.length;
- game.teams.forEach(t => {
-  C[t] = {
-   qcm: 0,
-   open: 0,
-   run: 0,
-   best: 0
-  };
-  [ 0, 1 ].forEach(i => P.push({
-   t: t,
-   i: i,
-   name: tn(t)[i],
-   e: i ? '' : 'e',
-   good: 0,
-   asked: 0,
-   pts: 0,
-   read: 0,
-   wrote: 0,
-   run: 0,
-   best: 0,
-   secs: 0,
-   nSecs: 0,
-   chars: 0,
-   nChars: 0
-  }));
- });
- const who = (t, i) => P.find(p => p.t === t && p.i === i);
- QUESTIONS.forEach((q, k) => {
-  let okN = 0, seen = 0;
-  game.teams.forEach(t => {
-   const r = game.results[k] ? game.results[k][t] : null;
-   if (r !== true && r !== false) return;
-   seen++;
-   const g = who(t, 1 - k % 2), w = who(t, k % 2), c = C[t];
-   g.asked++;
-   w.wrote++;
-   if (r) {
-    okN++;
-    g.good++;
-    g.pts += pts(q);
-    w.read++;
-    g.run++;
-    g.best = Math.max(g.best, g.run);
-    c[q.t === 'open' ? 'open' : 'qcm']++;
-    c.run++;
-    c.best = Math.max(c.best, c.run);
-   } else {
-    g.run = 0;
-    c.run = 0;
-   }
-   const sec = game.times[k] ? game.times[k][t] : null;
-   if (sec) {
-    w.secs += sec;
-    w.nSecs++;
-   }
-   const a = game.answers[k] ? game.answers[k][t] : null;
-   if (q.t === 'open' && a) {
-    w.chars += a.length;
-    w.nChars++;
-   }
-  });
-  if (seen === n) Q.push({
-   k: k,
-   okN: okN
-  });
- });
- return {
-  P: P,
-  C: C,
-  Q: Q
- };
-}
-
-const endNav = label => boss() ? `<button type="button" class="btn" data-act="more">${label}</button>` + (game.show > 0 ? `<div class="tools"><button type="button" class="link" data-act="back">Revenir en arrière</button></div>` : '') : '';
-
-function vAwards() {
- const P = stats().P, good = n => n + (n > 1 ? ' bonnes réponses' : ' bonne réponse');
- const rank = P.slice().sort((a, b) => b.good - a.good || b.pts - a.pts || a.t - b.t || a.i - b.i);
- const top = rank.filter(p => p.good === rank[0].good && p.pts === rank[0].pts), solo = top.length === 1, h = top[0];
- const max = Math.max.apply(null, [ 1 ].concat(P.map(p => p.asked)));
- const rows = rank.map((p, k) => `<li style="--c:${TEAMS[p.t].c};--w:${Math.round(100 * p.good / max)}%;--d:${(.4 + (rank.length - 1 - k) * .45).toFixed(2)}s">${pface(p.t, p.i, 'sm')}<b>${esc(p.name)}</b><span class="meter"><i></i></span><span class="end">${p.good}/${p.asked}</span></li>`).join('');
- const names = top.map(p => p.name), list = names.length < 2 ? names[0] : names.slice(0, -1).join(', ') + ' et ' + names[names.length - 1];
- const many = top.length > 2, score = `${good(h.good)} sur ${h.asked}, ${plural(h.pts)} ${h.pts > 1 ? 'rapportés' : 'rapporté'}`;
- const hero = `<div class="hero" style="--d:${(.8 + rank.length * .45).toFixed(2)}s"><div class="heads">${top.map(p => pface(p.t, p.i, many ? '' : 'big')).join('')}</div>\n      <h2 class="show">${top.length === P.length ? 'Égalité générale' : many ? 'Égalité en tête' : esc(list)}</h2>\n      <p class="role">${solo ? (h.i ? 'Champion' : 'Championne') + ' de la soirée : ' + score : many ? esc(list) + ' : ' + score + ' chacun' : 'Ex æquo en tête : ' + score + ' chacun'}.</p></div>`;
- const T = [], first = (arr, f) => arr.slice().sort(f)[0], rate = p => p.read / p.wrote;
- const streak = first(P, (a, b) => b.best - a.best);
- if (streak.best >= 2) T.push([ 'Série en or', streak, `${streak.name} a enchaîné ${streak.best} bonnes réponses d’affilée.` ]);
- const W = P.filter(p => p.wrote), book = first(W, (a, b) => rate(b) - rate(a)), safe = first(W, (a, b) => rate(a) - rate(b));
- if (book && rate(book) > rate(safe)) {
-  T.push([ 'Livre ouvert', book, `${book.name} se lit comme un livre ouvert : deviné${book.e} ${book.read} fois sur ${book.wrote}.` ]);
-  T.push([ 'Coffre-fort', safe, `Personne ne sait ce qui se passe dans la tête ${de(safe.name)} : deviné${safe.e} ${safe.read} fois sur ${safe.wrote}.` ]);
- }
- const avg = (key, cnt) => P.filter(p => p[cnt]).map(p => ({
-  p: p,
-  v: Math.round(p[key] / p[cnt])
- })).sort((a, b) => a.v - b.v);
- const clock = avg('secs', 'nSecs'), pens = avg('chars', 'nChars');
- if (clock.length > 1 && clock[0].v < clock[clock.length - 1].v) {
-  const f = clock[0], l = clock[clock.length - 1];
-  T.push([ 'L’éclair', f.p, `${f.p.name} verrouille sa réponse en ${f.v} secondes en moyenne. Instinct ou hasard ?` ]);
-  T.push([ 'La tortue', l.p, `${l.p.name} met ${l.v} secondes à écrire en secret. On a eu le temps de resservir un verre.` ]);
- }
- if (pens.length > 1 && pens[0].v < pens[pens.length - 1].v) {
-  const r = pens[pens.length - 1];
-  T.push([ 'Le roman', r.p, `${r.p.name} écrit des romans : ${r.v} caractères par réponse ouverte.` ]);
- }
- return `<div class="chips"><span class="chip">Palmarès individuel</span></div>\n    <div class="card center"><p class="sub">Qui connaît le mieux sa moitié ?</p>${hero}<ol class="rank pl">${rows}</ol></div>` + (T.length ? `<div class="card"><p class="sub">Les trophées</p><ul class="lines late">` + T.map(x => `<li class="tro">${pface(x[1].t, x[1].i, '')}<span><b>${x[0]}</b>${esc(x[2])}</span></li>`).join('') + `</ul></div>` : '') + endNav('La soirée en chiffres');
+const SAY_MISS=['Sur {k}, {G} a séché. {W} s’en souviendra.','La question sur {k} ? {G} et {W} ne vivent visiblement pas dans le même couple.','Sur {k}, {G} a répondu à côté. Il va falloir en reparler à la maison.','Sur {k}, {G} a tenté sa chance. Raté.'],SAY_HIT=['Sur {k}, {G} a visé juste : {W} n’a plus aucun secret.','Sur {k}, {G} lit dans les pensées {dW}.','Sans hésiter sur {k} : {G} connaît son sujet.','Sur {k}, {G} et {W} sont parfaitement raccord.'],SAY_PICK=['Sur {k}, {W} a répondu « {o} ». On note.','Sur {k}, la réponse {dW} : « {o} ». Sans commentaire.','D’après {W}, sur {k} : « {o} ». {G} appréciera.','{W} assume. Sur {k} : « {o} ».']
+;function analyse(e){
+const s=tn(e),a=maxPts(),t=Math.round(30+69*Math.min(Math.max(0,total(e)),a)/a),n=t>=88?'Fusionnels':t>=72?'Complices':t>=56?'Bien rodés':t>=42?'Colocataires amoureux':'Parfaits inconnus',o=e=>s[e%2],l=e=>s[1-e%2],r=(s,a,t)=>s[(QUESTIONS[a].id+e)%s.length].replace(/\{W\}/g,o(a)).replace(/\{G\}/g,l(a)).replace(/\{dW\}/g,de(o(a))).replace(/\{k\}/g,QUESTIONS[a].k).replace(/\{o\}/g,t||''),c=s=>game.results[s]?game.results[s][e]:null,i=e=>!0===c(e),u=[0,0],p=[]
+;QUESTIONS.forEach((e,s)=>{i(s)&&u[1-s%2]++}),p.push(u[0]===u[1]?`Égalité : ${s[0]} et ${s[1]} se connaissent aussi bien, ou aussi mal, l’un que l’autre.`:`${s[u[0]>u[1]?0:1]} connaît mieux l’autre : ${Math.max(u[0],u[1])} bonnes réponses contre ${Math.min(u[0],u[1])}.`)
+;const d=QUESTIONS.map((e,s)=>s),m=e=>'open'===QUESTIONS[e].t,$=(s,a)=>s.length?s[(7*game.gid+3*e+a)%s.length]:void 0,g=d.filter(e=>!1===c(e)),b=d.filter(i),v=$(g.filter(m).length?g.filter(m):g,1),h=$(b.filter(m).length?b.filter(m):b,2)
+;p.push(void 0===v?'Aucune erreur. Soit vous êtes fusionnels, soit vous avez triché.':r(SAY_MISS,v)),void 0!==h&&p.push(r(SAY_HIT,h));const f=s=>game.picks[s]?game.picks[s][e]:null,k=$(d.filter(e=>!m(e)&&[0,1,2,3].includes(f(e))&&e!==v&&e!==h),3)
+;return void 0!==k&&p.push(r(SAY_PICK,k,QUESTIONS[k].o[f(k)].replace(/\{A\}/g,o(k)).replace(/\{B\}/g,l(k)))),
+reds(e)?p.push(`${reds(e)>1?reds(e)+' cartons rouges':'Carton rouge'} : ${plural(.5*reds(e))} en moins pour mauvaise conduite.`+(yel(e)%2?' Et encore un jaune au compteur.':'')):yel(e)&&p.push('Un carton jaune au compteur. L’arbitre vous a à l’œil.'),{love:t,title:n,lines:p}}
+const verdictOrder=()=>game.teams.slice().sort((e,s)=>total(e)-total(s)||e-s);function stats(){const e=[],s={},a=[],t=game.teams.length;game.teams.forEach(a=>{s[a]={qcm:0,open:0,run:0,best:0},[0,1].forEach(s=>e.push({t:a,i:s,name:tn(a)[s],e:s?'':'e',good:0,asked:0,pts:0,read:0,wrote:0,run:0,best:0,secs:0,nSecs:0,
+chars:0,nChars:0}))});const n=(s,a)=>e.find(e=>e.t===s&&e.i===a);return QUESTIONS.forEach((e,o)=>{let l=0,r=0;game.teams.forEach(a=>{const t=game.results[o]?game.results[o][a]:null;if(!0!==t&&!1!==t)return;r++;const c=n(a,1-o%2),i=n(a,o%2),u=s[a];c.asked++,i.wrote++,t?(l++,c.good++,c.pts+=pts(e),i.read++,c.run++,
+c.best=Math.max(c.best,c.run),u['open'===e.t?'open':'qcm']++,u.run++,u.best=Math.max(u.best,u.run)):(c.run=0,u.run=0);const p=game.times[o]?game.times[o][a]:null;p&&(i.secs+=p,i.nSecs++);const d=game.answers[o]?game.answers[o][a]:null;'open'===e.t&&d&&(i.chars+=d.length,i.nChars++)}),r===t&&a.push({k:o,okN:l})}),{P:e,
+C:s,Q:a}}const endNav=e=>boss()?`<button type="button" class="btn" data-act="more">${e}</button>`+(game.show>0?'<div class="tools"><button type="button" class="link" data-act="back">Revenir en arrière</button></div>':''):'';function vAwards(){
+const e=stats().P,s=e.slice().sort((e,s)=>s.good-e.good||s.pts-e.pts||e.t-s.t||e.i-s.i),a=s.filter(e=>e.good===s[0].good&&e.pts===s[0].pts),t=1===a.length,n=a[0],o=Math.max.apply(null,[1].concat(e.map(e=>e.asked))),l=s.map((e,a)=>`<li style="--c:${TEAMS[e.t].c};--w:${Math.round(100*e.good/o)}%;--d:${(.4+.45*(s.length-1-a)).toFixed(2)}s">${pface(e.t,e.i,'sm')}<b>${esc(e.name)}</b><span class="meter"><i></i></span><span class="end">${e.good}/${e.asked}</span></li>`).join(''),r=a.map(e=>e.name),c=r.length<2?r[0]:r.slice(0,-1).join(', ')+' et '+r[r.length-1],i=a.length>2,u=`${p=n.good,
+p+(p>1?' bonnes réponses':' bonne réponse')} sur ${n.asked}, ${plural(n.pts)} ${n.pts>1?'rapportés':'rapporté'}`;var p
+;const d=`<div class="hero" style="--d:${(.8+.45*s.length).toFixed(2)}s"><div class="heads">${a.map(e=>pface(e.t,e.i,i?'':'big')).join('')}</div>\n      <h2 class="show">${a.length===e.length?'Égalité générale':i?'Égalité en tête':esc(c)}</h2>\n      <p class="role">${t?(n.i?'Champion':'Championne')+' de la soirée : '+u:i?esc(c)+' : '+u+' chacun':'Ex æquo en tête : '+u+' chacun'}.</p></div>`,m=[],$=(e,s)=>e.slice().sort(s)[0],g=e=>e.read/e.wrote,b=$(e,(e,s)=>s.best-e.best)
+;b.best>=2&&m.push(['Série en or',b,`${b.name} a enchaîné ${b.best} bonnes réponses d’affilée.`]);const v=e.filter(e=>e.wrote),h=$(v,(e,s)=>g(s)-g(e)),f=$(v,(e,s)=>g(e)-g(s));h&&g(h)>g(f)&&(m.push(['Livre ouvert',h,`${h.name} se lit comme un livre ouvert : deviné${h.e} ${h.read} fois sur ${h.wrote}.`]),
+m.push(['Coffre-fort',f,`Personne ne sait ce qui se passe dans la tête ${de(f.name)} : deviné${f.e} ${f.read} fois sur ${f.wrote}.`]));const k=(s,a)=>e.filter(e=>e[a]).map(e=>({p:e,v:Math.round(e[s]/e[a])})).sort((e,s)=>e.v-s.v),S=k('secs','nSecs'),q=k('chars','nChars');if(S.length>1&&S[0].v<S[S.length-1].v){
+const e=S[0],s=S[S.length-1];m.push(['L’éclair',e.p,`${e.p.name} verrouille sa réponse en ${e.v} secondes en moyenne. Instinct ou hasard ?`]),m.push(['La tortue',s.p,`${s.p.name} met ${s.v} secondes à écrire en secret. On a eu le temps de resservir un verre.`])}if(q.length>1&&q[0].v<q[q.length-1].v){
+const e=q[q.length-1];m.push(['Le roman',e.p,`${e.p.name} écrit des romans : ${e.v} caractères par réponse ouverte.`])}
+return`<div class="chips"><span class="chip">Palmarès individuel</span></div>\n    <div class="card center"><p class="sub">Qui connaît le mieux sa moitié ?</p>${d}<ol class="rank pl">${l}</ol></div>`+(m.length?'<div class="card"><p class="sub">Les trophées</p><ul class="lines late">'+m.map(e=>`<li class="tro">${pface(e[1].t,e[1].i,'')}<span><b>${e[0]}</b>${esc(e[2])}</span></li>`).join('')+'</ul></div>':'')+endNav('La soirée en chiffres')
+}function vNumbers(){
+const e=stats(),s=e.P,a=game.teams.length,t=(e,s)=>e.reduce((e,a)=>e+s(a),0),n=t(s,e=>e.good),o=t(s,e=>e.asked),l=t(s.filter(e=>0===e.i),e=>e.good),r=t(s.filter(e=>1===e.i),e=>e.good),c=Math.max(1,l,r),i=[['Les filles',l,'var(--aqua)'],['Les garçons',r,'var(--sun)']].map((e,s)=>`<li style="--c:${e[2]};--w:${Math.round(100*e[1]/c)}%;--d:${(.5+.4*s).toFixed(1)}s"><b>${e[0]}</b><span class="meter"><i></i></span><span class="end">${e[1]}</span></li>`).join(''),u=l===r?'Égalité parfaite. Personne ne pourra frimer sur le trajet du retour.':`${l>r?'Les filles':'Les garçons'} connaissent mieux leur moitié. ${l>r?'Messieurs':'Mesdames'}, il va falloir réviser.`,p=QUESTIONS.filter(e=>'open'!==e.t).length,d=QUESTIONS.length-p,m=game.teams.map(s=>`<li style="--c:${TEAMS[s].c}">${face(s,'sm')}<b>${L(s)}</b>\n      <span class="who">QCM ${e.C[s].qcm}/${p} · ouvertes ${e.C[s].open}/${d} · série de ${e.C[s].best}</span></li>`).join(''),$=[]
+;if(e.Q.length){const s=e.Q.slice().sort((e,s)=>e.okN-s.okN||s.k-e.k)[0],t=e.Q.slice().sort((e,s)=>s.okN-e.okN||e.k-s.k)[0];s.okN<t.okN&&($.push(['La question piège',0===s.okN?`Personne n’a eu bon à la question sur ${QUESTIONS[s.k].k}.`:`La question sur ${QUESTIONS[s.k].k} : ${s.okN} couple sur ${a} seulement.`]),
+$.push(['La question cadeau',t.okN===a?`Tout le monde a eu bon à la question sur ${QUESTIONS[t.k].k}.`:`La question sur ${QUESTIONS[t.k].k} : ${t.okN} couples sur ${a}.`]))}
+const g=(e,s)=>game.picks[e]?game.picks[e][s]:null,b=QUESTIONS.map((e,s)=>s).find(e=>'qcm'===QUESTIONS[e].t&&a>1&&[0,1,2,3].includes(g(e,game.teams[0]))&&game.teams.every(s=>g(e,s)===g(e,game.teams[0]))&&!/\{/.test(QUESTIONS[e].o[g(e,game.teams[0])]))
+;void 0!==b&&$.push(['Unanimité',`Les ${a} couples ont écrit la même chose à la question sur ${QUESTIONS[b].k} : « ${QUESTIONS[b].o[g(b,game.teams[0])]} ».`]);const v=t(game.teams,yel),h=t(game.teams,e=>yel(e)>>1),f=t(game.teams,e=>game.direct[e]);if(v||f){
+const e=game.teams.slice().sort((e,s)=>10*reds(s)+yel(s)-10*reds(e)-yel(e))[0],s=e=>e>1?'s':'',a=[];v&&a.push(`${v} carton${s(v)} jaune${s(v)}`+(h?`, dont ${2*h} transformés en ${h} rouge${s(h)}`:'')),f&&a.push(`${f} carton${s(f)} rouge${s(f)} direct${s(f)}`),
+$.push(['Arbitrage',a.join(v&&h?', et ':' et ')+`. Les plus indisciplinés : ${label(e)}.`])}const k=Math.round(t(s,e=>e.secs)/60);return k>=1&&$.push(['Temps de réflexion',`${k} minute${k>1?'s':''} passée${k>1?'s':''} à écrire en secret, tous couples confondus.`]),
+`<div class="chips"><span class="chip">La soirée en chiffres</span></div>\n    <div class="card center"><p class="love" data-to="${n}" data-sfx="">${n}</p>\n      <p class="sub">${n>1?'bonnes réponses':'bonne réponse'} sur ${o}</p></div>\n    <div class="card"><p class="sub">Filles contre garçons</p><ol class="rank pl duel">${i}</ol><p class="note">${u}</p></div>\n    <div class="card"><p class="sub">Couple par couple</p><ol class="rank">${m}</ol></div>`+($.length?'<div class="card"><ul class="lines quick">'+$.map(e=>`<li><b>${e[0]}</b>${esc(e[1])}</li>`).join('')+'</ul></div>':'')+endNav('Voir le podium')
 }
