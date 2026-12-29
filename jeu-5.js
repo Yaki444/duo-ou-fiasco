@@ -1,295 +1,196 @@
-function vEnd() {
- const n = game.teams.length;
- if (game.show < n) {
-  const t = verdictOrder()[game.show], v = analyse(t);
-  return `<div class="chips"><span class="chip">Verdict ${game.show + 1}/${n}</span></div>\n    <div class="card center vc">\n      ${face(t, 'big')}\n      <p class="turn" style="--c:${TEAMS[t].c}">${L(t)}</p>\n      <p class="role">Taux d’amour</p>\n      <p class="love" data-to="${v.love}">${v.love} %</p>\n      <h2 class="show">${esc(v.title)}</h2>\n      <ul class="lines">${v.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>\n    </div>` + endNav(game.show === n - 1 ? 'Voir le palmarès' : 'Couple suivant');
+const KEEP_CONFIRM = {
+ force: 1,
+ skip: 1,
+ quit: 1
+};
+
+$('#game').addEventListener('click', e => {
+ const b = e.target.closest('[data-act]');
+ if (!b || b.disabled || !act[b.dataset.act]) return;
+ const name = b.dataset.act, armed = ui.confirm;
+ notice = '';
+ act[name](b);
+ if (!KEEP_CONFIRM[name] || armed) ui.confirm = false;
+ save();
+ render();
+});
+
+$('#game').addEventListener('error', e => {
+ if (e.target.tagName === 'IMG') e.target.remove();
+}, true);
+
+$('#game').addEventListener('input', e => {
+ if (e.target.id !== 'openAns') return;
+ curQ().draft = e.target.value;
+ $('#lockBtn').disabled = e.target.value.trim() === '';
+ save();
+});
+
+$('#game').addEventListener('keydown', e => {
+ if (e.key === 'Enter' && e.target.id === 'openAns') {
+  e.preventDefault();
+  $('#lockBtn').click();
  }
- if (game.show === n) return vAwards();
- if (game.show === n + 1) return vNumbers();
- const ranked = game.teams.slice().sort((a, b) => game.scores[b] - game.scores[a]);
- const top = game.scores[ranked[0]], low = game.scores[ranked[ranked.length - 1]];
- const winners = ranked.filter(t => game.scores[t] === top), solo = winners.length === 1, w = winners[0];
- return `<canvas id="confetti" aria-hidden="true"></canvas>\n    <h2 class="show on-pink">${solo ? L(w) + ' !' : 'Égalité au sommet !'}</h2>\n    <p class="tag">${solo ? pair(w) + ', duo en or de la soirée.' : winners.map(L).join(' et ') + ' finissent à ' + plural(top) + '.'}</p>` + boardHTML(false) + `<ol class="rank">` + ranked.map(t => `<li style="--c:${TEAMS[t].c}">${face(t, 'sm')}<b>${L(t)}</b>\n      ${game.scores[t] === top ? '<span class="badge">Duo en or</span>' : game.scores[t] === low ? '<span class="badge low">Fiasco</span>' : ''}\n      <span class="end">${plural(game.scores[t])} · ${analyse(t).love} %</span></li>`).join('') + `</ol>` + (isHost() ? `<button type="button" class="btn" data-act="again">Nouvelle partie</button>` : '') + (boss() ? `<div class="tools"><button type="button" class="link" data-act="back">Revenir en arrière</button></div>` : '');
+});
+
+$('#soundBtn').addEventListener('click', () => {
+ me.sound = !me.sound;
+ save();
+ render();
+ if (me.sound) {
+  wake();
+  setTimeout(() => sfx('lock'), 60);
+ }
+});
+
+function deskState(t) {
+ if (here(t) && teamsDoc[t].id !== me.id) return 'taken';
+ if (game.started && !game.teams.includes(t)) return 'closed';
+ return 'free';
 }
 
-function countUp(el) {
- const to = +el.dataset.to, t0 = performance.now(), dur = el.dataset.sfx === undefined ? 1600 : 1200;
- (function tick(now) {
-  if (!el.isConnected) return;
-  const k = Math.min(1, (now - t0) / dur);
-  el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))) + (el.dataset.sfx === undefined ? ' %' : el.dataset.sfx);
-  if (k < 1) requestAnimationFrame(tick);
- })(t0);
+function syncForm() {
+ const joining = !!me.room;
+ if (ui.sel !== null && (deskState(ui.sel) === 'closed' || deskState(ui.sel) === 'taken' && !ui.picked)) ui.sel = null;
+ let taken = 0, open = 0;
+ document.querySelectorAll('.desk').forEach(b => {
+  const t = +b.dataset.t, st = deskState(t);
+  b.textContent = tn(t).join(' & ') + (st === 'taken' && teamsDoc[t].team ? ' · ' + teamsDoc[t].team : '');
+  b.classList.toggle('taken', st === 'taken');
+  b.disabled = st === 'closed';
+  b.hidden = st === 'closed' || st === 'taken' && !ui.showTaken;
+  if (st === 'taken' && b.hidden) taken++;
+  if (!b.hidden) open++;
+  b.setAttribute('aria-pressed', t === ui.sel);
+ });
+ const takeover = ui.sel !== null && deskState(ui.sel) === 'taken', help = $('#deskHelp');
+ const mode = takeover ? 'takeover' : taken ? 'more' + open : open ? '' : 'none';
+ help.hidden = !mode;
+ if (help.dataset.mode !== mode) {
+  help.dataset.mode = mode;
+  if (mode === 'takeover') help.textContent = 'Ce couple est déjà connecté. À choisir seulement si vous changez de téléphone.'; else help.innerHTML = (open ? '' : 'Toutes les équipes sont déjà dans la partie. ') + (taken ? '<button type="button" class="link" id="takenBtn">Vous changez de téléphone ?</button>' : '');
+ }
+ $('#teamField').hidden = ui.sel === null;
+ $('#joinBtn').textContent = !joining ? 'Créer la partie' : takeover ? 'Reprendre cette équipe' : 'Rejoindre la partie';
+ $('#joinBtn').disabled = ui.sel === null;
+ $('#joinTools').hidden = !joining;
 }
 
-const screen = () => !me.room ? 'home' : me.team === null && !me.watch ? 'join' : !game.started ? 'lobby' : 'game';
+$('#deskHelp').addEventListener('click', e => {
+ if (e.target.id !== 'takenBtn') return;
+ ui.showTaken = true;
+ syncForm();
+});
 
-function viewId() {
- const s = screen();
- if (s === 'home' || s === 'join') return s;
- if (s === 'lobby') return 'lobby|' + ALL.map(t => here(t) ? teamsDoc[t].id + teamsDoc[t].team : '').join('|') + '|' + [ game.host, me.team, ui.copied, ui.confirm ].join('|');
- const b = [ game.gid, game.q, game.turn, game.stage, game.show, me.team, isHost(), ui.fix, ui.confirm ].join('|');
- if (game.stage === 'board' || game.stage === 'end') return 'b|' + b + '|' + game.scores.join(',');
- if (writing()) return 'w|' + b + '|' + (me.lock === lockKey()) + '|' + curQ().pick;
- return 'o|' + b + '|' + (Date.now() < ui.rollUntil) + '|' + game.rev;
-}
+$('#desks').addEventListener('click', e => {
+ const b = e.target.closest('.desk');
+ if (!b || b.disabled) return;
+ ui.sel = +b.dataset.t;
+ ui.picked = deskState(ui.sel) === 'taken';
+ if (ui.picked) $('#teamName').value = teamsDoc[ui.sel].team || '';
+ syncForm();
+ $('#teamName').focus();
+});
 
-let lastView = '', lastScroll = '';
-
-function render() {
- const s = screen(), inGame = s === 'lobby' || s === 'game';
- $('#join').hidden = inGame;
- $('#game').hidden = !inGame;
- $('#top').hidden = !inGame;
- $('#conn').hidden = !me.room || online() || !(ui.once || ui.slow);
- $('#conn').textContent = ui.once ? 'Connexion perdue, on se reconnecte…' : 'Connexion au plateau impossible pour l’instant. Vérifiez le réseau.';
- $('#notice').hidden = !notice;
- $('#notice').textContent = notice;
- const sb = $('#soundBtn');
- sb.setAttribute('aria-pressed', me.sound);
- sb.textContent = me.sound ? 'Son activé' : 'Son coupé';
- if (!inGame) {
-  lastView = s;
-  syncForm();
+$('#joinForm').addEventListener('submit', e => {
+ e.preventDefault();
+ const name = $('#teamName').value.trim(), err = $('#joinErr');
+ if (ui.sel === null) return;
+ if (!name) {
+  err.textContent = 'Donnez un nom à votre équipe.';
+  err.hidden = false;
   return;
  }
- const v = viewId();
- if (v !== lastView) {
-  lastView = v;
-  const end = s === 'game' && game.stage === 'end';
-  $('#game').innerHTML = s === 'lobby' ? vLobby() : end ? vEnd() : game.stage === 'board' ? vBoard() : writing() ? vWrite() : vTurn();
-  const sc = s + '|' + [ game.gid, game.q, game.turn, game.stage, s === 'game' && !writing(), me.lock ].join('|');
-  if (sc !== lastScroll) {
-   lastScroll = sc;
-   window.scrollTo(0, 0);
+ err.hidden = true;
+ notice = '';
+ const creating = !me.room, t = ui.sel, old = teamsDoc[t];
+ if (creating) {
+  me.room = rid(5);
+  try {
+   history.replaceState(null, '', location.pathname + location.search + '#' + me.room);
+  } catch (e2) {
+   ignoreHash = true;
+   location.hash = me.room;
   }
-  const ck = game.gid + ':' + game.stage;
-  if (end && game.show >= game.teams.length + 2 && ui.confettiFor !== ck) {
-   ui.confettiFor = ck;
-   confetti();
-  }
-  const lv = $('.love');
-  if (lv && !calm()) countUp(lv);
- } else {
-  const l = $('#locks');
-  if (l) l.innerHTML = locksHTML();
+  connect();
  }
-}
-
-function advance() {
- if (game.turn + 1 >= game.teams.length) commit({
-  stage: 'board',
-  turn: 0,
-  answer: null
- }); else commit({
-  turn: game.turn + 1,
-  stage: 'oral',
-  answer: null
+ me.teamName = name;
+ me.team = t;
+ me.watch = false;
+ me.lock = old && !old.gone && old.id !== me.id && game.started && !writing() ? old.lock : null;
+ me.answers = me.lock ? {
+  [me.lock]: old.ans || ''
+ } : {};
+ me.picks = me.lock ? {
+  [me.lock]: old.pick
+ } : {};
+ me.times = me.lock ? {
+  [me.lock]: old.secs
+ } : {};
+ me.v = old ? old.v : 0;
+ me.joined = old && !old.gone && old.id !== me.id ? old.joined - 1 : Date.now();
+ publishTeam();
+ if (creating) commit({
+  host: me.id,
+  started: false,
+  gid: 0
  });
-}
+ wake();
+ sfx('tada');
+ save();
+ render();
+});
 
-const act = {
- pick(b) {
-  if (playing()) curQ().pick = +b.dataset.i;
- },
- lock() {
-  if (!playing() || !writing()) return;
-  const q = QUESTIONS[game.q], c = curQ();
-  const text = q.t === 'qcm' ? c.pick === null ? '' : fill(q.o[c.pick], me.team) : c.draft.trim();
-  if (!text) return;
-  me.answers = {
-   [lockKey()]: text
-  };
-  me.picks = {
-   [lockKey()]: q.t === 'qcm' ? c.pick : null
-  };
-  me.times = {
-   [lockKey()]: Math.min(600, Math.max(1, Math.round((Date.now() - (c.at || Date.now())) / 1e3)))
-  };
-  me.lock = lockKey();
-  publishTeam();
-  sfx('lock');
- },
- edit() {
-  if (playing() && writing() && me.lock === lockKey()) {
-   me.lock = null;
-   publishTeam();
-  }
- },
- force() {
-  if (!isHost() || !writing()) return;
-  if (!ui.confirm) {
-   ui.confirm = true;
-   return;
-  }
-  commit({
-   force: lockKey()
-  });
- },
- reveal() {
-  if (me.team !== curTeam() || game.stage !== 'oral' || !allLocked()) return;
-  const text = me.answers[lockKey()] || '', pk = me.picks ? me.picks[lockKey()] : null, t = me.team;
-  const answers = game.answers.slice(), picks = game.picks.slice(), times = game.times.slice();
-  answers[game.q] = (answers[game.q] || [ null, null, null ]).slice();
-  answers[game.q][t] = text;
-  picks[game.q] = (picks[game.q] || [ null, null, null ]).slice();
-  picks[game.q][t] = pk === undefined ? null : pk;
-  times[game.q] = (times[game.q] || [ null, null, null ]).slice();
-  times[game.q][t] = me.times && me.times[lockKey()] || null;
-  commit({
-   stage: 'revealed',
-   answer: text,
-   answers: answers,
-   picks: picks,
-   times: times
-  });
- },
- verdict(b) {
-  const t = curTeam();
-  if (me.team !== t || game.stage !== 'revealed') return;
-  const ok = b.dataset.ok === '1', results = game.results.slice(), scores = game.scores.slice();
-  results[game.q] = (results[game.q] || [ null, null, null, null ]).slice();
-  results[game.q][t] = ok;
-  if (ok) scores[t] += pts(QUESTIONS[game.q]);
-  commit({
-   stage: 'judged',
-   results: results,
-   scores: scores
-  });
- },
- undo() {
-  const t = curTeam();
-  if (me.team !== t || game.stage !== 'judged') return;
-  const results = game.results.slice(), scores = game.scores.slice();
-  const row = (results[game.q] || [ null, null, null, null ]).slice();
-  if (row[t] === true) scores[t] = Math.max(0, scores[t] - pts(QUESTIONS[game.q]));
-  row[t] = null;
-  results[game.q] = row;
-  commit({
-   stage: 'revealed',
-   results: results,
-   scores: scores
-  });
- },
- nextTeam() {
-  if (me.team === curTeam() && game.stage === 'judged') advance();
- },
- skip() {
-  if (!isHost() || ![ 'oral', 'revealed', 'judged' ].includes(game.stage) || writing()) return;
-  if (!ui.confirm) {
-   ui.confirm = true;
-   return;
-  }
-  advance();
- },
- next() {
-  if (!playing() || game.stage !== 'board') return;
-  if (game.q >= QUESTIONS.length - 1) {
-   if (boss()) commit({
-    stage: 'end',
-    show: 0
-   });
-  } else commit({
-   q: game.q + 1,
-   turn: 0,
-   stage: 'oral',
-   answer: null,
-   force: null
-  });
- },
- more() {
-  if (boss() && game.stage === 'end' && game.show < game.teams.length + 2) commit({
-   show: game.show + 1
-  });
- },
- back() {
-  if (boss() && game.stage === 'end' && game.show > 0) commit({
-   show: game.show - 1
-  });
- },
- fix() {
-  if (isHost()) ui.fix = !ui.fix;
- },
- adj(b) {
-  if (!isHost() || game.stage !== 'board') return;
-  const scores = game.scores.slice(), t = +b.dataset.t;
-  scores[t] = Math.max(0, Math.min(MAXPTS, scores[t] + +b.dataset.d));
-  commit({
-   scores: scores
-  });
- },
- start() {
-  const teams = present();
-  if (!isHost() || game.started || teams.length < 2) return;
-  commit({
-   started: true,
-   gid: game.gid + 1,
-   teams: teams,
-   q: 0,
-   turn: 0,
-   stage: 'oral',
-   answer: null,
-   results: [],
-   scores: [ 0, 0, 0, 0 ],
-   force: null,
-   answers: [],
-   picks: [],
-   times: [],
-   show: 0
-  });
- },
- again() {
-  if (isHost() && game.stage === 'end') commit({
-   started: false
-  });
- },
- leave() {
-  if (me.team !== null) {
-   const t = me.team;
-   me.v++;
-   teamsDoc[t] = Object.assign(myDoc(), {
-    gone: true
-   });
-   pub('t/' + t, teamsDoc[t]);
-   me.team = null;
-   me.lock = null;
-  }
-  me.watch = false;
-  ui.sel = null;
-  ui.picked = false;
- },
- copy() {
-  const el = $('#shareLink');
-  const done = () => {
-   ui.copied = true;
-   render();
-   setTimeout(() => {
-    ui.copied = false;
-    render();
-   }, 2e3);
-  };
-  try {
-   navigator.clipboard.writeText(el.value).then(done, () => {
-    el.focus();
-    el.select();
-   });
-  } catch (e) {
-   el.focus();
-   el.select();
-  }
- },
- quit() {
-  if (!ui.confirm) {
-   ui.confirm = true;
-   return;
-  }
-  if (me.team !== null) act.leave();
-  me.room = null;
-  me.watch = false;
-  save();
-  try {
-   history.replaceState(null, '', location.pathname + location.search);
-  } catch (e) {}
-  setTimeout(() => location.reload(), 300);
+$('#watchBtn').addEventListener('click', () => {
+ me.watch = true;
+ save();
+ render();
+});
+
+$('#quitBtn').addEventListener('click', () => {
+ ui.confirm = true;
+ act.quit();
+});
+
+let ignoreHash = false;
+
+window.addEventListener('hashchange', () => {
+ if (ignoreHash) {
+  ignoreHash = false;
+  return;
  }
-};
+ location.reload();
+});
+
+(function boot() {
+ load();
+ const hash = location.hash.slice(1).toUpperCase();
+ const valid = /^[A-Z2-9]{5}$/.test(hash);
+ if (valid && hash !== me.room) {
+  Object.assign(me, {
+   room: hash,
+   team: null,
+   watch: false,
+   lock: null,
+   v: 0,
+   joined: 0,
+   answers: {},
+   cur: {
+    key: '',
+    pick: null,
+    draft: ''
+   }
+  });
+  save();
+ } else if (!valid && me.room) {
+  try {
+   history.replaceState(null, '', location.pathname + location.search + '#' + me.room);
+  } catch (e) {}
+ }
+ $('#teamName').value = me.teamName;
+ if (me.room) {
+  if (me.team !== null) teamsDoc[me.team] = myDoc();
+  connect();
+ }
+ render();
+})();
