@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Shrikhand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="jeu.css?v=15">
 <link rel="stylesheet" href="jeu-b.css?v=15">
+<link rel="stylesheet" href="jeu-c.css?v=18">
 </head>
 <body>
 <div class="app">
@@ -19,6 +20,8 @@
 <header class="top" id="top" hidden>
   <span class="logo mini">Duo ou Fiasco</span>
   <button class="pill" id="soundBtn" type="button" aria-pressed="true">Son activé</button>
+  <button class="pill cardbtn" id="cardBtn" type="button" aria-label="Donner un carton" hidden><i class="cy"></i><i class="cr"></i></button>
+  <button class="pill pausebtn" id="menuBtn" type="button" aria-label="Pause ou quitter la partie"><i></i><i></i></button>
 </header>
 <p class="banner" id="conn" role="status" hidden>Connexion perdue, on se reconnecte…</p>
 <p class="banner" id="notice" role="status" hidden></p>
@@ -55,6 +58,7 @@
 
 </div>
 <div class="stamp" id="stamp" hidden></div>
+<div class="ref" id="ref" hidden></div>
 
 <script src="ph-0.js"></script>
 <script src="ph-1.js"></script>
@@ -64,10 +68,10 @@
 <script src="banque-3.js?v=15"></script>
 <script src="banque-4.js?v=15"></script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js"></script>
-<script src="jeu-1.js?v=15"></script>
-<script src="jeu-2.js?v=15"></script>
-<script src="jeu-3.js?v=15"></script>
-<script src="jeu-4.js?v=15"></script>
-<script src="jeu-5.js?v=15"></script>
+<script src="jeu-1.js?v=18"></script>
+<script src="jeu-2.js?v=18"></script>
+<script src="jeu-3.js?v=18"></script>
+<script src="jeu-4.js?v=18"></script>
+<script src="jeu-5.js?v=18"></script>
 </body>
 </html>
